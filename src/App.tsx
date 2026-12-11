@@ -111,7 +111,7 @@ function Hero() {
             <h1 className="mt-6 text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               The plays I bet,
               <br />
-              <span className="text-gold-grad">texted to you daily.</span>
+              <span className="text-gold-grad">sent to your phone daily.</span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.25}>
@@ -175,7 +175,7 @@ function Phone() {
     { t: "Tail Josh · Today's play", s: true },
     { t: "Eagles -3.5 (-110)\n2 units\nPosted 1:00 PM ET" },
     { t: "Line's good to -4. No chasing." },
-    { t: "Reply STOP to opt out" , small: true},
+    { t: "Also sent to your email" , small: true},
   ]
   const [n, setN] = useState(2)
   useEffect(() => {
@@ -188,7 +188,7 @@ function Phone() {
       <div className="relative overflow-hidden rounded-[44px] border border-white/15 bg-gradient-to-b from-[#1a1d27] to-[#0c0e14] p-3 shadow-2xl shadow-black">
         <div className="mx-auto mb-3 h-6 w-28 rounded-full bg-black" />
         <div className="rounded-[32px] bg-black/60 px-3 pb-5 pt-3">
-          <div className="mb-4 text-center text-[11px] text-white/40">Example text · {pickTime.replace(" ET", "")}</div>
+          <div className="mb-4 text-center text-[11px] text-white/40">Example alert · {pickTime.replace(" ET", "")}</div>
           <div className="flex min-h-[300px] flex-col gap-2">
             <AnimatePresence>
               {msgs.slice(0, Math.min(n, msgs.length)).map((m, i) => (
@@ -276,14 +276,14 @@ function SlipCard({ h, onOpen }: { h: (typeof hits)[number]; onOpen: (s: string)
 /* ---------------- how it works ---------------- */
 function HowItWorks() {
   const steps = [
-    { n: "01", t: "Start free", d: "Grab the weekly free play, or start the 3-day free trial. No Discord, no app." },
-    { n: "02", t: "Get the text", d: `The play hits your phone and inbox at ${pickTime}: the game, the line, the units.` },
-    { n: "03", t: "Tail it", d: "Bet it wherever it's legal for you, or don't. Cancel anytime with one text." },
+    { n: "01", t: "Start free", d: "Grab the weekly free play, or start the 3-day free trial. No Discord needed." },
+    { n: "02", t: "Get the alert", d: `The play hits your phone (Whop app alert) and your inbox at ${pickTime}: the game, the line, the units.` },
+    { n: "03", t: "Tail it", d: "Bet it wherever it's legal for you, or don't. Cancel anytime in a couple of taps." },
   ]
   return (
     <section className="px-5 py-16">
       <div className="mx-auto max-w-6xl">
-        <SectionHead kicker="How it works" title="One text. That's the whole thing." />
+        <SectionHead kicker="How it works" title="One alert. That's the whole thing." />
         <div className="mt-8 grid gap-3 md:grid-cols-3">
           {steps.map((s, i) => (
             <BlurFade key={s.n} delay={0.08 * i} inView>
@@ -317,7 +317,7 @@ function Plans() {
               price={on ? fmt(salePrice(30)) : "$30"}
               was={on ? "$30" : undefined}
               per={on ? "first month" : "/month"}
-              items={[`1 play every day at ${pickTime}`, "By text and email", "Weekly free play included", "Cancel anytime"]}
+              items={[`1 play every day at ${pickTime}`, "Phone alert + email", "Weekly free play included", "Cancel anytime"]}
               cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">Start 3-day free trial</a>}
               fine={on ? `3-day free trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
@@ -339,7 +339,7 @@ function Plans() {
                   ))}
                 </div>
               }
-              items={["15+ plays a week, at least 1 a day", "More plays on weekends (Saturday + Sunday)", "By text and email", "Weekly free play included"]}
+              items={["15+ plays a week, at least 1 a day", "More plays on weekends (Saturday + Sunday)", "Phone alert + email", "Weekly free play included"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
@@ -501,10 +501,10 @@ const CONSENT =
 /* ---------------- faq ---------------- */
 function Faq() {
   const qa = [
-    ["What do I actually get?", "A text and an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
+    ["What do I actually get?", "A phone alert in the Whop app and an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
-    ["How do I cancel?", "Reply STOP to any text to stop messages, and cancel billing from the link in your receipt email or by emailing support. No hoops."],
+    ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
     ["Do you guarantee wins?", "No one honest can. You get the plays I'm betting myself, sized with discipline. Picks are my opinion, for entertainment and information. Only bet what you can afford to lose."],
     ["Which sportsbook should I use?", "Whatever is legal where you live. Tail Josh isn't a sportsbook and doesn't take bets."],
   ]
