@@ -4,18 +4,20 @@
 // 1) POST /lead   <- free-play form on tailjosh.com
 // 2) POST /whop   <- Whop webhooks (trial started, paid, cancelled...)
 // 3) GET  /export?key=ADMIN_KEY  -> CSV of every contact (backup / SMS import)
+// 4) POST /resync?key=ADMIN_KEY  -> push every saved contact to the platforms again
 //
 // Every contact gets two fields that drive who receives what:
 //   tj_plan   = free | daily | premium
 //   tj_status = lead | trial | active | past_due | canceled
 // plus tj_billing = monthly | annual (premium only).
-// These are written to beehiiv (email) and Subtext (SMS), so segments update
+// These are written to SendX (email) and Subtext (SMS), so segments update
 // on their own whenever someone signs up, starts a trial, pays, or cancels.
 //
 // Settings (Cloudflare > Worker > Settings > Variables):
-//   BEEHIIV_API_KEY*, BEEHIIV_PUB_ID, WHOP_API_KEY*, WHOP_WEBHOOK_SECRET*,
+//   WHOP_API_KEY*, WHOP_WEBHOOK_SECRET*,
 //   WHOP_DAILY_PRODUCT_ID, WHOP_PREMIUM_PRODUCT_ID, ADMIN_KEY*,
-//   AUTOMATIONS (JSON, e.g. {"lead":"aut_x","trial":"aut_y","canceled":"aut_z"}),
+//   META_CAPI_TOKEN*, META_PIXEL_ID (Meta Conversions API: server-side Lead events),
+//   SENDX_API_KEY* (email platform; SendX workflows start from segments/tags),
 //   SUBTEXT_API_KEY*, SUBTEXT_API_BASE (once Subtext gives API access)
 //   (* = add as an encrypted secret)
 // KV namespace binding: CONTACTS
@@ -30,9 +32,10 @@ export default {
     const cors = corsHeaders(req);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     try {
-      if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors);
+      if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors, ctx);
       if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env);
       if (url.pathname === "/export" && req.method === "GET") return await exportCsv(url, env);
+      if (url.pathname === "/resync" && req.method === "POST") return await resync(url, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -43,7 +46,7 @@ export default {
 };
 
 // ---------------- Free-play form ----------------
-async function lead(req, env, cors) {
+async function lead(req, env, cors, ctx) {
   const ct = req.headers.get("content-type") || "";
   const f = ct.includes("application/json") ? await req.json() : Object.fromEntries(await req.formData());
   if (f.company) return json({ ok: true }, 200, cors); // honeypot: bots fill hidden fields
@@ -79,8 +82,51 @@ async function lead(req, env, cors) {
   };
   await putContact(env, c);
   const isNew = !prev.email;
+  // Tell Meta about the signup from the server too, so ad blockers can't hide it.
+  const capi = metaCapiLead(env, req, f, c).catch((e) => console.error("meta capi", e));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(capi); else await capi;
   await syncAll(env, c, isNew ? "lead" : null);
   return json({ ok: true }, 200, cors);
+}
+
+// ---------------- Meta Conversions API ----------------
+// Sends the same Lead the browser pixel sends, with the same event_id, so Meta counts it once
+// (browser + server are de-duplicated) but still sees signups from browsers that block the pixel.
+// Needs secret META_CAPI_TOKEN (Events Manager > dataset > Settings > Generate access token)
+// (META_PIXEL_ID var optional; defaults to the tailjosh.com Pixel). Optional: META_TEST_EVENT_CODE (shows events in Test events tab).
+async function metaCapiLead(env, req, f, c) {
+  const pixel = env.META_PIXEL_ID || "1617925226753135"; // tailjosh.com Pixel
+  if (!env.META_CAPI_TOKEN) return;
+  const user_data = {
+    em: [await sha256(c.email)],
+    external_id: [await sha256(c.email)],
+    client_ip_address: req.headers.get("cf-connecting-ip") || undefined,
+    client_user_agent: clip(f.user_agent, 500) || req.headers.get("user-agent") || undefined,
+  };
+  if (c.phone) user_data.ph = [await sha256(c.phone.replace(/\D/g, ""))];
+  if (c.first_name) user_data.fn = [await sha256(c.first_name.toLowerCase())];
+  if (f.fbp) user_data.fbp = clip(f.fbp, 200);
+  if (f.fbc) user_data.fbc = clip(f.fbc, 500);
+  const event = {
+    event_name: "Lead",
+    event_time: Math.floor(Date.now() / 1000),
+    action_source: "website",
+    event_source_url: clip(f.page, 500) || "https://tailjosh.com/",
+    user_data,
+    custom_data: { content_name: "free_play" },
+  };
+  if (f.event_id) event.event_id = clip(f.event_id, 100);
+  const body = { data: [event], access_token: env.META_CAPI_TOKEN };
+  if (env.META_TEST_EVENT_CODE) body.test_event_code = env.META_TEST_EVENT_CODE;
+  const v = env.META_API_VERSION || "v26.0";
+  const r = await fetch(`https://graph.facebook.com/${v}/${pixel}/events`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`capi ${r.status} ${await r.text()}`);
+}
+async function sha256(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s).trim().toLowerCase()));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // ---------------- Whop webhooks ----------------
@@ -140,7 +186,7 @@ async function whop(req, env) {
   };
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
-  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (AUTOMATIONS key "trial_ending").
+  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
   return json({ ok: true, plan, status });
@@ -171,43 +217,46 @@ async function verifyWhop(req, body, secret) {
 
 // ---------------- Sync to email + SMS ----------------
 async function syncAll(env, c, enrollFor) {
-  const results = await Promise.allSettled([syncBeehiiv(env, c, enrollFor), syncSms(env, c)]);
+  const results = await Promise.allSettled([syncSendx(env, c, enrollFor), syncSms(env, c)]);
   results.forEach((r) => r.status === "rejected" && console.error("sync failed", r.reason));
 }
 
-async function syncBeehiiv(env, c, enrollFor) {
-  if (!env.BEEHIIV_API_KEY || !env.BEEHIIV_PUB_ID) return;
-  const base = `https://api.beehiiv.com/v2/publications/${env.BEEHIIV_PUB_ID}`;
-  const h = { Authorization: `Bearer ${env.BEEHIIV_API_KEY}`, "Content-Type": "application/json" };
-  const custom_fields = [
-    { name: "First Name", value: c.first_name || "" },
-    { name: "tj_plan", value: c.plan },
-    { name: "tj_status", value: c.status },
-    { name: "tj_billing", value: c.billing || "" },
-    { name: "phone", value: c.phone || "" },
-  ];
-  const r = await fetch(`${base}/subscriptions`, {
-    method: "POST", headers: h,
+// SendX (email platform). "Identify" is an upsert by email; custom fields are matched by name.
+// Segments in SendX filter on tj_plan / tj_status. A one-off tag (tj-lead, tj-trial, tj-canceled...)
+// is added on each status change so SendX automations can start on "tag added".
+async function syncSendx(env, c, enrollFor) {
+  if (!env.SENDX_API_KEY) return;
+  const tags = [];
+  if (enrollFor) tags.push(`tj-${c.plan !== "free" ? c.plan + "-" : ""}${enrollFor}`, `tj-${enrollFor}`);
+  const r = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", {
+    method: "POST",
+    headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({
-      email: c.email, reactivate_existing: false, send_welcome_email: false,
-      utm_source: c.utm_source || "tailjosh.com", utm_medium: c.utm_medium || "", utm_campaign: c.utm_campaign || "",
-      referring_site: c.page || "", custom_fields,
+      email: c.email,
+      firstName: c.first_name || "",
+      customFields: { tj_plan: c.plan, tj_status: c.status, tj_billing: c.billing || "", phone: c.phone || "" },
+      tags: [...new Set(tags)],
     }),
   });
-  if (!r.ok) throw new Error(`beehiiv create ${r.status} ${await r.text()}`);
-  const sub = (await r.json()).data || {};
-  // Create doesn't always overwrite fields on an existing subscriber, so update explicitly.
-  if (sub.id) {
-    const u = await fetch(`${base}/subscriptions/${sub.id}`, { method: "PUT", headers: h, body: JSON.stringify({ custom_fields }) });
-    if (!u.ok) console.error("beehiiv update", u.status, await u.text());
-  }
-  // Drop them into the matching automation (welcome, trial onboarding, win-back...).
-  const autos = safeJson(env.AUTOMATIONS) || {};
-  const key = enrollFor && (autos[`${c.plan}_${enrollFor}`] ? `${c.plan}_${enrollFor}` : enrollFor);
-  if (key && autos[key]) {
-    const a = await fetch(`${base}/automations/${autos[key]}/journeys`, { method: "POST", headers: h, body: JSON.stringify({ email: c.email }) });
-    if (!a.ok) console.error("beehiiv automation", a.status, await a.text());
-  }
+  if (!r.ok) throw new Error(`sendx ${r.status} ${await r.text()}`);
+}
+
+// POST /resync?key=ADMIN_KEY : push every saved contact to the email/SMS platforms again
+// (used after switching platforms or after an outage). No automations are triggered.
+async function resync(url, env) {
+  if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  let cursor, ok = 0, failed = 0;
+  do {
+    const page = await env.CONTACTS.list({ prefix: "c:", cursor });
+    for (const k of page.keys) {
+      const c = await env.CONTACTS.get(k.name, "json");
+      if (!c) continue;
+      const res = await Promise.allSettled([syncSendx(env, c, null), syncSms(env, c)]);
+      res.some((x) => x.status === "rejected") ? failed++ : ok++;
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return json({ ok, failed });
 }
 
 // Subtext: fill in once they turn on API access (they manage subscribers + tags by API).
