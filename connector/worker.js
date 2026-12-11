@@ -325,7 +325,7 @@ function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["hook_daily", "hook_premium", "seg_daily", "seg_premium", "sender", "test_tag"];
+const CFG_KEYS = ["hook_daily", "hook_premium", "seg_daily", "seg_premium", "sender", "test_seg"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -350,18 +350,17 @@ async function postPlay(req, env) {
   // 1) Whop chat -> push alert in the Whop app (access follows Whop membership automatically)
   const hook = await cfg(env, `hook_${tier}`);
   if (!hook) out.whop = "no webhook saved";
-  else if (test) out.whop = "skipped (test)";
   else {
     const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: `${label}\n\n${play}${note ? `\n\n${note}` : ""}\n\n21+. Bet only what you can afford to lose.` }) });
+      body: JSON.stringify({ content: `${test ? "TEST (ignore) · " : ""}${label}\n\n${play}${note ? `\n\n${note}` : ""}\n\n21+. Bet only what you can afford to lose.` }) });
     out.whop = r.ok ? "posted" : `failed ${r.status}`;
   }
 
   // 2) Email via SendX campaign, sent now, to the tier's segment
-  const seg = test ? "" : await cfg(env, `seg_${tier}`);
+  const seg = await cfg(env, test ? "test_seg" : `seg_${tier}`);
   const sender = await cfg(env, "sender");
   if (!env.SENDX_API_KEY || !sender) out.email = "SendX not set up";
-  else if (!test && !seg) out.email = "no segment saved";
+  else if (!seg) out.email = "no segment saved";
   else {
     const when = new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const subject = clip(b.subject, 200) || `${label}: ${play.split("\n")[0].slice(0, 80)}`;
@@ -370,10 +369,8 @@ async function postPlay(req, env) {
       subject, sender, previewText: `${when} ET. Bet size inside.`,
       htmlCode: playEmail(label, play, note, when), scheduleType: 1,
     };
-    if (test) body.includedTags = [await cfg(env, "test_tag") || ""].filter(Boolean);
-    else body.includedSegments = [seg];
-    if (test && !body.includedTags.length) { out.email = "skipped (test)"; }
-    else {
+    body.includedSegments = [seg];
+    {
       const r = await fetch("https://api.sendx.io/api/v1/rest/campaign", {
         method: "POST", headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const t = await r.text();
