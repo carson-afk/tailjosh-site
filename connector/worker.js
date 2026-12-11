@@ -4,6 +4,7 @@
 // 1) POST /lead   <- free-play form on tailjosh.com
 // 2) POST /whop   <- Whop webhooks (trial started, paid, cancelled...)
 // 3) GET  /export?key=ADMIN_KEY  -> CSV of every contact (backup / SMS import)
+// 4) POST /resync?key=ADMIN_KEY  -> push every saved contact to the platforms again
 //
 // Every contact gets two fields that drive who receives what:
 //   tj_plan   = free | daily | premium
@@ -16,6 +17,7 @@
 //   BEEHIIV_API_KEY*, BEEHIIV_PUB_ID, WHOP_API_KEY*, WHOP_WEBHOOK_SECRET*,
 //   WHOP_DAILY_PRODUCT_ID, WHOP_PREMIUM_PRODUCT_ID, ADMIN_KEY*,
 //   AUTOMATIONS (JSON, e.g. {"lead":"aut_x","trial":"aut_y","canceled":"aut_z"}),
+//   SENDX_API_KEY* (backup email platform; leave unset to skip SendX),
 //   SUBTEXT_API_KEY*, SUBTEXT_API_BASE (once Subtext gives API access)
 //   (* = add as an encrypted secret)
 // KV namespace binding: CONTACTS
@@ -33,6 +35,7 @@ export default {
       if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors);
       if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env);
       if (url.pathname === "/export" && req.method === "GET") return await exportCsv(url, env);
+      if (url.pathname === "/resync" && req.method === "POST") return await resync(url, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -171,7 +174,7 @@ async function verifyWhop(req, body, secret) {
 
 // ---------------- Sync to email + SMS ----------------
 async function syncAll(env, c, enrollFor) {
-  const results = await Promise.allSettled([syncBeehiiv(env, c, enrollFor), syncSms(env, c)]);
+  const results = await Promise.allSettled([syncBeehiiv(env, c, enrollFor), syncSendx(env, c, enrollFor), syncSms(env, c)]);
   results.forEach((r) => r.status === "rejected" && console.error("sync failed", r.reason));
 }
 
@@ -208,6 +211,44 @@ async function syncBeehiiv(env, c, enrollFor) {
     const a = await fetch(`${base}/automations/${autos[key]}/journeys`, { method: "POST", headers: h, body: JSON.stringify({ email: c.email }) });
     if (!a.ok) console.error("beehiiv automation", a.status, await a.text());
   }
+}
+
+// SendX (backup email platform). "Identify" is an upsert by email; custom fields are matched by name.
+// Segments in SendX filter on tj_plan / tj_status. A one-off tag (tj-lead, tj-trial, tj-canceled...)
+// is added on each status change so SendX automations can start on "tag added".
+async function syncSendx(env, c, enrollFor) {
+  if (!env.SENDX_API_KEY) return;
+  const tags = [];
+  if (enrollFor) tags.push(`tj-${c.plan !== "free" ? c.plan + "-" : ""}${enrollFor}`, `tj-${enrollFor}`);
+  const r = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", {
+    method: "POST",
+    headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: c.email,
+      firstName: c.first_name || "",
+      customFields: { tj_plan: c.plan, tj_status: c.status, tj_billing: c.billing || "", phone: c.phone || "" },
+      tags: [...new Set(tags)],
+    }),
+  });
+  if (!r.ok) throw new Error(`sendx ${r.status} ${await r.text()}`);
+}
+
+// POST /resync?key=ADMIN_KEY : push every saved contact to the email/SMS platforms again
+// (used after switching platforms or after an outage). No automations are triggered.
+async function resync(url, env) {
+  if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  let cursor, ok = 0, failed = 0;
+  do {
+    const page = await env.CONTACTS.list({ prefix: "c:", cursor });
+    for (const k of page.keys) {
+      const c = await env.CONTACTS.get(k.name, "json");
+      if (!c) continue;
+      const res = await Promise.allSettled([syncBeehiiv(env, c, null), syncSendx(env, c, null), syncSms(env, c)]);
+      res.some((x) => x.status === "rejected") ? failed++ : ok++;
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return json({ ok, failed });
 }
 
 // Subtext: fill in once they turn on API access (they manage subscribers + tags by API).
