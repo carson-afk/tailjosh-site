@@ -7,7 +7,7 @@
 // 4) POST /resync?key=ADMIN_KEY  -> push every saved contact to the platforms again
 // 5) GET  /post                  -> Josh's "post a play" page (bookmark it on your phone)
 //    POST /post                  -> one play goes to the Whop chat (phone alert) AND a SendX email
-//                                   to the right segment: daily = Daily + Premium, premium = Premium only
+//                                   to the right segment: daily = all paid (Play of the day + Premium), premium = Premium only
 // 7) GET  /members              -> Josh's private list of every lead and member (admin key on the page)
 //    POST /members {key}          -> the data for that page, from KV
 // 6) POST /cfg                   -> admin-only: save a setting in KV (Whop chat webhook URLs, SendX ids)
@@ -505,7 +505,7 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 #pv{white-space:pre-wrap;background:#1c1c24;border-radius:12px;padding:14px;font-size:15px;line-height:1.45}
 #out{margin-top:16px;white-space:pre-wrap;color:#ddd}small{color:#8a857c}
 </style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone notification) and emails the same play.</p>
-<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
+<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>All paid members</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
 <div id="plays"></div><button type="button" class="add" id="add">+ Add another play</button>
 <label for="why">Why (one or two lines, optional)</label><textarea id="why" placeholder="Rangers on a back-to-back, line's good to -125."></textarea>
 <label for="lean">Josh's notes <small>(optional: a lean, not a play, no units)</small></label><textarea id="lean" placeholder="Not betting it, but if Wemby plays I lean Spurs."></textarea>
@@ -515,22 +515,25 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 <script>{let tier="daily";const $=id=>document.getElementById(id);
 const E={nfl:"🏈",ncaaf:"🏈",nba:"🏀",ncaab:"🏀",wnba:"🏀",nhl:"🏒",mlb:"⚾",soccer:"⚽",ufc:"🥊",tennis:"🎾",golf:"⛳",other:"🎯"};
 const N={nfl:"NFL",ncaaf:"College FB",nba:"NBA",ncaab:"College BB",wnba:"WNBA",nhl:"NHL",mlb:"MLB",soccer:"Soccer",ufc:"UFC",tennis:"Tennis",golf:"Golf",other:"Other"};
-let last="nfl";try{last=localStorage.getItem("tjsport")||"nfl"}catch(e){}
+const K={nhl:"red wings|rangers|bruins|maple leafs|leafs|canadiens|habs|senators|sabres|lightning|panthers|islanders|devils|flyers|penguins|capitals|hurricanes|blue jackets|blackhawks|avalanche|stars|wild|predators|blues|jets|flames|oilers|canucks|kraken|golden knights|ducks|sharks|kings|utah mammoth|hockey|puck|goalie",nba:"spurs|celtics|lakers|warriors|knicks|nets|76ers|sixers|raptors|bucks|bulls|cavaliers|cavs|pistons|pacers|heat|magic|hawks|hornets|wizards|nuggets|timberwolves|wolves|thunder|trail blazers|blazers|jazz|suns|clippers|kings|mavericks|mavs|rockets|grizzlies|pelicans|wemby|wembanyama|lebron|curry|tatum|jokic|pritchard|castle|rebounds|assists|threes|three pointers|nba",nfl:"chiefs|eagles|cowboys|49ers|niners|packers|bills|ravens|bengals|steelers|browns|texans|colts|jaguars|titans|broncos|chargers|raiders|dolphins|patriots|jets|giants|commanders|bears|lions|vikings|falcons|panthers|saints|buccaneers|bucs|cardinals|rams|seahawks|touchdown|passing yards|rushing yards|nfl",mlb:"yankees|red sox|dodgers|mets|cubs|astros|braves|phillies|padres|orioles|blue jays|guardians|mariners|brewers|twins|tigers|royals|white sox|reds|pirates|rockies|marlins|nationals|athletics|angels|strikeouts|home run|mlb"};
+function guess(t){t=" "+t.toLowerCase()+" ";const hits=Object.keys(K).filter(k=>K[k].split("|").some(w=>t.includes(" "+w)));return hits.length===1?hits[0]:""}
+let last="";
 function addPlay(){const d=document.createElement("div");d.className="card";
-d.innerHTML='<button type="button" class="x">remove</button><label>Sport</label><select class="sp">'+Object.keys(N).map(k=>'<option value="'+k+'">'+E[k]+" "+N[k]+"</option>").join("")+'</select>'
+d.innerHTML='<button type="button" class="x">remove</button><label>Sport</label><select class="sp"><option value="">Choose sport</option>'+Object.keys(N).map(k=>'<option value="'+k+'">'+E[k]+" "+N[k]+"</option>").join("")+'</select>'
 +'<label>Pick</label><input class="pk" placeholder="Red Wings ML">'
 +'<div class="row"><div><label>Odds</label><input class="od" inputmode="numeric" placeholder="-115"></div><div><label>Units</label><input class="un" inputmode="decimal" placeholder="1"></div><div><label>Game time</label><input class="tm" placeholder="7 PM ET"></div></div>';
 d.querySelector(".sp").value=last;d.querySelector(".x").onclick=()=>{if(document.querySelectorAll("#plays .card").length>1){d.remove();pv()}};
-d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
+let auto=true;d.querySelector(".sp").onchange=()=>{auto=false};d.querySelector(".pk").addEventListener("input",e=>{if(!auto)return;const g=guess(e.target.value);if(g)d.querySelector(".sp").value=g});d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
-function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[E[x.sport]+" "+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
+function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
 $("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
 $("go").onclick=async()=>{const ps=plays();const ln=$("lean").value.trim();if(!ps.length&&!ln){$("out").textContent="Type the pick (or your notes) first.";return}
-const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+(ps.length?ps.map(line).join("\\n"):"Josh's notes only")))return;
+if(ps.some(x=>!x.sport)){$("out").textContent="Choose the sport for each play first.";return}
+const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"all paid members (Play of the day + Premium)";if(!window.confirm("Send to "+who+" now?\\n\\n"+(ps.length?ps.map(line).join("\\n"):"Josh's notes only")))return;
 $("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value);localStorage.setItem("tjsport",ps[0].sport)}catch(e){}
 try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim(),lean:ln})});const j=await r.json();
 $("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";$("lean").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
