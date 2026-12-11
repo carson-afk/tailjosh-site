@@ -367,7 +367,7 @@ async function postPlay(req, env) {
     const body = {
       name: `${test ? "TEST " : ""}${label} ${new Date().toISOString()}`,
       subject, sender, previewText: `${when} ET. Bet size inside.`,
-      htmlCode: playEmail(label, play, note, when), scheduleType: 1,
+      htmlCode: playEmail(label, play, note, when, tier === "premium" ? "Premium weekend plays" : "Play of the day"), scheduleType: 1,
     };
     body.includedSegments = [seg];
     {
@@ -394,14 +394,14 @@ async function senderId(env) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nl = (s) => esc(s).replace(/\n/g, "<br>");
-function playEmail(label, play, note, when) {
+function playEmail(label, play, note, when, chat) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
 <div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(play)}</div>
 ${note ? `<p ${p}>${nl(note)}</p>` : ""}
-<p ${p}>Same play is in the Whop app under <b>Play of the day</b>. Turn notifications to Everything there and it buzzes your phone.</p>
+<p ${p}>Same play is in the Whop app under <b>${chat}</b>. Turn notifications to Everything there and it buzzes your phone.</p>
 <p ${p}>Josh</p>
 <p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If gambling stops being fun, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
 </div></body></html>`;
