@@ -41,7 +41,24 @@ if (C.googleTagId) {
   w.gtag = function () { w.dataLayer.push(arguments) } // eslint-disable-line prefer-rest-params
   w.gtag("js", new Date()); w.gtag("config", C.googleTagId)
 }
+// List price per plan, sent with InitiateCheckout so Meta can optimize toward higher-value plans.
+const PLAN_VALUE: Record<string, number> = { daily: 30, premiumMonthly: 49.99, premiumAnnual: 499 }
 export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, string> = {}) {
-  if (w.fbq) w.fbq("track", evt, data)
-  if (w.gtag) w.gtag("event", evt === "Lead" ? "generate_lead" : "begin_checkout", data)
+  const full: Record<string, string | number> = { ...data }
+  if (evt === "InitiateCheckout" && data.content_name && PLAN_VALUE[data.content_name]) {
+    full.value = PLAN_VALUE[data.content_name]; full.currency = "USD"
+  }
+  if (w.fbq) w.fbq("track", evt, full)
+  if (w.gtag) w.gtag("event", evt === "Lead" ? "generate_lead" : "begin_checkout", full)
 }
+
+// Carry the ad's UTM tags onto Whop checkout links, so Whop shows which ad brought each sale.
+document.addEventListener("click", (e) => {
+  const a = (e.target as Element | null)?.closest?.("a[href*='whop.com']") as HTMLAnchorElement | null
+  if (!a) return
+  try {
+    const u = new URL(a.href)
+    Object.entries(attribution()).forEach(([k, v]) => { if (k.startsWith("utm_") && !u.searchParams.has(k)) u.searchParams.set(k, v) })
+    a.href = u.toString()
+  } catch { /* */ }
+}, true)
