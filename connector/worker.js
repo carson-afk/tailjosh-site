@@ -391,7 +391,9 @@ async function postPlay(req, env) {
   const lines = Array.isArray(b.plays) ? b.plays.slice(0, 10).map(playLine).filter(Boolean) : [];
   const play = lines.length ? lines.join("\n") : clip(b.play, 1500);
   const note = clip(b.why || b.note, 1500);
-  if (!play) return json({ error: "Type the play first" }, 400);
+  // Josh's notes: a lean, not an official play (no units). Can be sent on its own.
+  const lean = clip(b.lean, 1500).trim();
+  if (!play && !lean) return json({ error: "Type the play first" }, 400);
   const test = b.test === true;
   const label = tier === "premium" ? "Premium play" : tier === "free" ? "Free play of the week" : "Play of the day";
   const out = {};
@@ -401,7 +403,7 @@ async function postPlay(req, env) {
   if (!hook) out.whop = "no webhook saved";
   else {
     const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: chatText(label, play, note, test, tier) }) });
+      body: JSON.stringify({ content: chatText(label, play, note, test, tier, lean) }) });
     out.whop = r.ok ? "posted" : `failed ${r.status}`;
   }
 
@@ -412,12 +414,14 @@ async function postPlay(req, env) {
   else if (!seg) out.email = "no segment saved";
   else {
     const when = new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    const first = play.split("\n")[0].replace(/^\S+\s/, (m) => (/[A-Za-z0-9]/.test(m) ? m : ""));
-    const subject = clip(b.subject, 200) || `${test ? "TEST " : ""}${label}: ${first.slice(0, 80)}${lines.length > 1 ? ` +${lines.length - 1} more` : ""}`;
+    const first = (play || "").split("\n")[0].replace(/^\S+\s/, (m) => (/[A-Za-z0-9]/.test(m) ? m : ""));
+    const subject = clip(b.subject, 200) || (play
+      ? `${test ? "TEST " : ""}${label}: ${first.slice(0, 80)}${lines.length > 1 ? ` +${lines.length - 1} more` : ""}${lean ? " + Josh's notes" : ""}`
+      : `${test ? "TEST " : ""}Josh's notes: ${lean.slice(0, 70)}${lean.length > 70 ? "..." : ""}`);
     const body = {
       name: `${test ? "TEST " : ""}${label} ${new Date().toISOString()}`,
       subject, sender, previewText: `${when} ET. Bet size inside.`,
-      htmlCode: playEmail(label, play, note, when, tier), scheduleType: 1,
+      htmlCode: playEmail(label, play, note, when, tier, lean), scheduleType: 1,
     };
     body.includedSegments = [seg];
     {
@@ -444,10 +448,12 @@ function playLine(x) {
   const time = clip(x.time, 40).trim();
   return [`${emoji} ${pick}${odds ? ` (${odds})` : ""}`, units ? `${units}u` : "", time].filter(Boolean).join(" · ");
 }
-function chatText(label, play, note, test, tier) {
+function chatText(label, play, note, test, tier, lean) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
   const upsell = tier === "free" ? "\n\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans" : "";
-  return `${test ? "TEST (ignore) · " : ""}${label.toUpperCase()} · ${day}\n\n${play}${note ? `\n\nWhy: ${note}` : ""}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
+  const notes = lean ? `${play ? "\n\n" : ""}📝 JOSH'S NOTES (a lean, not a play)\n${lean}` : "";
+  const head = play ? label.toUpperCase() : "📝 JOSH'S NOTES (a lean, not a play)";
+  return `${test ? "TEST (ignore) · " : ""}${head} · ${day}\n\n${play || ""}${play && note ? `\n\nWhy: ${note}` : ""}${play ? notes : lean}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
 }
 
 async function senderId(env) {
@@ -465,7 +471,7 @@ const nl = (s) => esc(s).replace(/\n/g, "<br>");
 const APP_IOS = "https://apps.apple.com/us/app/whop/id1600181492";
 const APP_ANDROID = "https://play.google.com/store/apps/details?id=com.whop.whopapp";
 const FREE_JOIN = "https://whop.com/tailjosh-com/weekly-free-play/";
-function playEmail(label, play, note, when, tier) {
+function playEmail(label, play, note, when, tier, lean) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
   const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Play of the day";
   const a = 'style="color:#b45309;font-weight:600"';
@@ -477,8 +483,9 @@ function playEmail(label, play, note, when, tier) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
-<div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(play)}</div>
-${note ? `<p ${p}><b>Why:</b> ${nl(note)}</p>` : ""}
+${play ? `<div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(play)}</div>` : ""}
+${play && note ? `<p ${p}><b>Why:</b> ${nl(note)}</p>` : ""}
+${lean ? `<div style="border:1px dashed #bbb;border-radius:12px;padding:14px 16px;margin:0 0 18px;background:#fafafa"><p style="margin:0 0 6px;font-size:13px;color:#777;letter-spacing:.5px">📝 JOSH'S NOTES · A LEAN, NOT A PLAY</p><p style="margin:0;line-height:23px;color:#333;font-size:15px">${nl(lean)}</p></div>` : ""}
 ${upsell}
 <div style="background:#fff7ed;border-radius:10px;padding:12px 14px;margin:0 0 16px;line-height:22px;color:#333;font-size:14px">📲 ${app}</div>
 <p ${p}>Josh</p>
@@ -501,6 +508,7 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 <div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
 <div id="plays"></div><button type="button" class="add" id="add">+ Add another play</button>
 <label for="why">Why (one or two lines, optional)</label><textarea id="why" placeholder="Rangers on a back-to-back, line's good to -125."></textarea>
+<label for="lean">Josh's notes <small>(optional: a lean, not a play, no units)</small></label><textarea id="lean" placeholder="Not betting it, but if Wemby plays I lean Spurs."></textarea>
 <label>Preview (what members see)</label><div id="pv"></div>
 <label for="key">Admin key <small>(saved on this phone)</small></label><input id="key" type="password" autocomplete="current-password">
 <button id="go" class="btn" type="button">Send play</button><div id="out"></div></main>
@@ -516,16 +524,16 @@ d.querySelector(".sp").value=last;d.querySelector(".x").onclick=()=>{if(document
 d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
 function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[E[x.sport]+" "+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
-function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();
-$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n"):"(your play shows here)")+(w?"\\n\\nWhy: "+w:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
-$("add").onclick=addPlay;$("why").oninput=pv;addPlay();
+function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
-$("go").onclick=async()=>{const ps=plays();if(!ps.length){$("out").textContent="Type the pick first.";return}
-const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+ps.map(line).join("\\n")))return;
+$("go").onclick=async()=>{const ps=plays();const ln=$("lean").value.trim();if(!ps.length&&!ln){$("out").textContent="Type the pick (or your notes) first.";return}
+const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+(ps.length?ps.map(line).join("\\n"):"Josh's notes only")))return;
 $("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value);localStorage.setItem("tjsport",ps[0].sport)}catch(e){}
-try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim()})});const j=await r.json();
-$("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
+try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim(),lean:ln})});const j=await r.json();
+$("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";$("lean").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
 $("go").disabled=false}}</script></body></html>`;
 
 const MEMBERS_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
