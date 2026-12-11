@@ -6,16 +6,16 @@ export const badge = "Global Top 0.1%"
 export type Hit = { matchup: string; bet: string; stake: number; payout: number; when: string; img: string }
 
 export const hits: Hit[] = [
-  { matchup: "Eagles vs. Commanders", bet: "3-leg combo", stake: 1000, payout: 8610, when: "Nov 2026", img: "/assets/receipts/eagles-commanders.png" },
-  { matchup: "Seahawks vs. Rams", bet: "4-leg same-game parlay", stake: 50, payout: 499.7, when: "Jan 2026", img: "/assets/receipts/rb-seahawks-sgp.png" },
-  { matchup: "Vikings vs. Patriots", bet: "5-leg combo", stake: 500, payout: 3180, when: "Dec 2026", img: "/assets/receipts/vikings-patriots.png" },
-  { matchup: "NBA", bet: "3-leg combo", stake: 500, payout: 2280, when: "Nov 2026", img: "/assets/receipts/nba-3leg.png" },
-  { matchup: "Bills vs. Rams", bet: "Blake Corum 1+ TD", stake: 300, payout: 1238.08, when: "Oct 2026", img: "/assets/receipts/corum-td.png" },
-  { matchup: "Brazil vs. Norway", bet: "Norway to qualify", stake: 347.95, payout: 1043.85, when: "Jul 2026", img: "/assets/receipts/rb-norway.png" },
-  { matchup: "Mexico vs. England", bet: "Bellingham to score", stake: 211, payout: 1002.25, when: "Jul 2026", img: "/assets/receipts/rb-bellingham.png" },
-  { matchup: "49ers vs. Seahawks", bet: "49ers to win", stake: 361.98, payout: 886.63, when: "Oct 2026", img: "/assets/receipts/49ers-ml.png" },
-  { matchup: "Raiders vs. Jets", bet: "Raiders to win", stake: 400, payout: 842.55, when: "Nov 2026", img: "/assets/receipts/raiders-ml.png" },
-  { matchup: "Athletics vs. Angels", bet: "Athletics -2.0", stake: 299.69, payout: 701.27, when: "Jun 2026", img: "/assets/receipts/rb-athletics.png" },
+  { matchup: "Eagles vs. Commanders", bet: "3-leg combo", stake: 1000, payout: 8610, when: "Nov 2026", img: "/assets/receipts/eagles-commanders.webp" },
+  { matchup: "Seahawks vs. Rams", bet: "4-leg same-game parlay", stake: 50, payout: 499.7, when: "Jan 2026", img: "/assets/receipts/rb-seahawks-sgp.webp" },
+  { matchup: "Vikings vs. Patriots", bet: "5-leg combo", stake: 500, payout: 3180, when: "Dec 2026", img: "/assets/receipts/vikings-patriots.webp" },
+  { matchup: "NBA", bet: "3-leg combo", stake: 500, payout: 2280, when: "Nov 2026", img: "/assets/receipts/nba-3leg.webp" },
+  { matchup: "Bills vs. Rams", bet: "Blake Corum 1+ TD", stake: 300, payout: 1238.08, when: "Oct 2026", img: "/assets/receipts/corum-td.webp" },
+  { matchup: "Brazil vs. Norway", bet: "Norway to qualify", stake: 347.95, payout: 1043.85, when: "Jul 2026", img: "/assets/receipts/rb-norway.webp" },
+  { matchup: "Mexico vs. England", bet: "Bellingham to score", stake: 211, payout: 1002.25, when: "Jul 2026", img: "/assets/receipts/rb-bellingham.webp" },
+  { matchup: "49ers vs. Seahawks", bet: "49ers to win", stake: 361.98, payout: 886.63, when: "Oct 2026", img: "/assets/receipts/49ers-ml.webp" },
+  { matchup: "Raiders vs. Jets", bet: "Raiders to win", stake: 400, payout: 842.55, when: "Nov 2026", img: "/assets/receipts/raiders-ml.webp" },
+  { matchup: "Athletics vs. Angels", bet: "Athletics -2.0", stake: 299.69, payout: 701.27, when: "Jun 2026", img: "/assets/receipts/rb-athletics.webp" },
 ]
 
 // Highest payout multiple among the slips shown, rounded down (never up).
