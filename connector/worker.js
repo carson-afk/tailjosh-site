@@ -5,6 +5,10 @@
 // 2) POST /whop   <- Whop webhooks (trial started, paid, cancelled...)
 // 3) GET  /export?key=ADMIN_KEY  -> CSV of every contact (backup / SMS import)
 // 4) POST /resync?key=ADMIN_KEY  -> push every saved contact to the platforms again
+// 5) GET  /post                  -> Josh's "post a play" page (bookmark it on your phone)
+//    POST /post                  -> one play goes to the Whop chat (phone alert) AND a SendX email
+//                                   to the right segment: daily = Daily + Premium, premium = Premium only
+// 6) POST /cfg                   -> admin-only: save a setting in KV (Whop chat webhook URLs, SendX ids)
 //
 // Every contact gets two fields that drive who receives what:
 //   tj_plan   = free | daily | premium
@@ -30,12 +34,15 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const cors = corsHeaders(req);
-    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (req.method === "OPTIONS") return new Response(null, { headers: url.pathname === "/cfg" ? OPEN_CORS : cors });
     try {
       if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors, ctx);
       if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env);
       if (url.pathname === "/export" && req.method === "GET") return await exportCsv(url, env);
       if (url.pathname === "/resync" && req.method === "POST") return await resync(url, env);
+      if (url.pathname === "/post" && req.method === "GET") return new Response(POST_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      if (url.pathname === "/post" && req.method === "POST") return await postPlay(req, env);
+      if (url.pathname === "/cfg" && req.method === "POST") return await setCfg(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -315,3 +322,103 @@ function json(o, status = 200, extra = {}) {
 }
 function b64decode(s) { return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)); }
 function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode(b))); return btoa(s); }
+
+// ---------------- Post a play (one step: Whop chat + email) ----------------
+const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+const CFG_KEYS = ["hook_daily", "hook_premium", "seg_daily", "seg_premium", "sender", "test_tag"];
+const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA" }; // SendX "Daily plays (trial + paid)"
+const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
+
+async function setCfg(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403, OPEN_CORS);
+  if (!CFG_KEYS.includes(b.name) || !b.value) return json({ error: "bad setting" }, 400, OPEN_CORS);
+  await env.CONTACTS.put(`cfg:${b.name}`, String(b.value).trim());
+  return json({ ok: true, saved: b.name }, 200, OPEN_CORS);
+}
+
+async function postPlay(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
+  const tier = b.tier === "premium" ? "premium" : "daily";
+  const play = clip(b.play, 1500), note = clip(b.note, 1500);
+  if (!play) return json({ error: "Type the play first" }, 400);
+  const test = b.test === true;
+  const label = tier === "premium" ? "Premium play" : "Play of the day";
+  const out = {};
+
+  // 1) Whop chat -> push alert in the Whop app (access follows Whop membership automatically)
+  const hook = await cfg(env, `hook_${tier}`);
+  if (!hook) out.whop = "no webhook saved";
+  else if (test) out.whop = "skipped (test)";
+  else {
+    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: `${label}\n\n${play}${note ? `\n\n${note}` : ""}\n\n21+. Bet only what you can afford to lose.` }) });
+    out.whop = r.ok ? "posted" : `failed ${r.status}`;
+  }
+
+  // 2) Email via SendX campaign, sent now, to the tier's segment
+  const seg = test ? "" : await cfg(env, `seg_${tier}`);
+  const sender = await cfg(env, "sender");
+  if (!env.SENDX_API_KEY || !sender) out.email = "SendX not set up";
+  else if (!test && !seg) out.email = "no segment saved";
+  else {
+    const when = new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const subject = clip(b.subject, 200) || `${label}: ${play.split("\n")[0].slice(0, 80)}`;
+    const body = {
+      name: `${test ? "TEST " : ""}${label} ${new Date().toISOString()}`,
+      subject, sender, previewText: `${when} ET. Bet size inside.`,
+      htmlCode: playEmail(label, play, note, when), scheduleType: 1,
+    };
+    if (test) body.includedTags = [await cfg(env, "test_tag") || ""].filter(Boolean);
+    else body.includedSegments = [seg];
+    if (test && !body.includedTags.length) { out.email = "skipped (test)"; }
+    else {
+      const r = await fetch("https://api.sendx.io/api/v1/rest/campaign", {
+        method: "POST", headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const t = await r.text();
+      out.email = r.ok ? "sent" : `failed ${r.status}: ${t.slice(0, 300)}`;
+    }
+  }
+  const ok = out.whop === "posted" && out.email === "sent";
+  return json({ ok, tier, ...out }, ok ? 200 : 207);
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nl = (s) => esc(s).replace(/\n/g, "<br>");
+function playEmail(label, play, note, when) {
+  const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
+<div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(play)}</div>
+${note ? `<p ${p}>${nl(note)}</p>` : ""}
+<p ${p}>Same play is in the Whop app under <b>Play of the day</b>. Turn notifications to Everything there and it buzzes your phone.</p>
+<p ${p}>Josh</p>
+<p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If gambling stops being fun, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
+</div></body></html>`;
+}
+
+const POST_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Post a play · Tail Josh</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b0f;color:#f4f1ea;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+main{max-width:520px;margin:0 auto;padding:22px 16px 60px}h1{font-size:26px;margin:0 0 4px}p{color:#b8b2a6;margin:0 0 18px}
+label{display:block;font-weight:600;margin:14px 0 6px}textarea,input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff}
+textarea{min-height:110px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{padding:14px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff;font:inherit;font-weight:600}
+.seg button.on{background:#ffb238;color:#111;border-color:#ffb238}#go{margin-top:20px;width:100%;padding:16px;border:0;border-radius:12px;background:#ffb238;color:#111;font:inherit;font-weight:800;font-size:18px}
+#out{margin-top:16px;white-space:pre-wrap;color:#ddd}small{color:#8a857c}
+</style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone alert) and emails the same play.</p>
+<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium extra<br><small>Premium only</small></button></div>
+<label for="play">The play</label><textarea id="play" placeholder="Red Wings ML -115 vs Rangers, 7 PM ET&#10;1 unit"></textarea>
+<label for="note">Note (optional)</label><textarea id="note" style="min-height:70px" placeholder="Line's good to -125."></textarea>
+<label for="key">Admin key <small>(saved on this phone)</small></label><input id="key" type="password" autocomplete="current-password">
+<button id="go" type="button">Send play</button><div id="out"></div></main>
+<script>{let tier="daily";const $=id=>document.getElementById(id);
+try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
+for(const t of ["daily","premium"])$("t-"+t).onclick=()=>{tier=t;$("t-daily").classList.toggle("on",t==="daily");$("t-premium").classList.toggle("on",t==="premium")};
+$("go").onclick=async()=>{const play=$("play").value.trim();if(!play){$("out").textContent="Type the play first.";return}
+const who=tier==="premium"?"Premium members":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+play))return;
+$("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value)}catch(e){}
+try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,play,note:$("note").value})});const j=await r.json();
+$("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("play").value="";$("note").value=""}}catch(e){$("out").textContent="Network error, try again."}
+$("go").disabled=false}}</script></body></html>`;
