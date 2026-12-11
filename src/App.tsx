@@ -111,7 +111,7 @@ function Hero() {
             <h1 className="mt-6 text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               The plays I bet,
               <br />
-              <span className="text-gold-grad">notifications sent to your phone.</span>
+              <span className="text-gold-grad">a notification right to your phone every day.</span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.25}>
@@ -277,7 +277,7 @@ function SlipCard({ h, onOpen }: { h: (typeof hits)[number]; onOpen: (s: string)
 function HowItWorks() {
   const steps = [
     { n: "01", t: "Start free", d: "Grab the weekly free play, or start the 3-day free trial. No Discord needed." },
-    { n: "02", t: "Get the notification", d: `A notification is sent to your phone (Whop app) and the play hits your inbox at ${pickTime}: the game, the line, the units.` },
+    { n: "02", t: "Get the notification", d: `A notification goes right to your phone (Whop app) and the play hits your inbox at ${pickTime}: the game, the line, the units.` },
     { n: "03", t: "Tail it", d: "Bet it wherever it's legal for you, or don't. Cancel anytime in a couple of taps." },
   ]
   return (
@@ -317,7 +317,7 @@ function Plans() {
               price={on ? fmt(salePrice(30)) : "$30"}
               was={on ? "$30" : undefined}
               per={on ? "first month" : "/month"}
-              items={[`1 play every day at ${pickTime}`, "Notifications sent to your phone + email", "Weekly free play included", "Cancel anytime"]}
+              items={[`1 play every day at ${pickTime}`, "A notification right to your phone + email", "Weekly free play included", "Cancel anytime"]}
               cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">Start 3-day free trial</a>}
               fine={on ? `3-day free trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
@@ -339,7 +339,7 @@ function Plans() {
                   ))}
                 </div>
               }
-              items={["15+ plays a week, at least 1 a day", "More plays on weekends (Saturday + Sunday)", "Notifications sent to your phone + email", "Weekly free play included"]}
+              items={["15+ plays a week, at least 1 a day", "More plays on weekends (Saturday + Sunday)", "A notification right to your phone + email", "Weekly free play included"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
@@ -501,7 +501,7 @@ const CONSENT =
 /* ---------------- faq ---------------- */
 function Faq() {
   const qa = [
-    ["What do I actually get?", "A notification sent to your phone (Whop app) and an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
+    ["What do I actually get?", "A notification right to your phone (Whop app) every day, plus an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
