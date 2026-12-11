@@ -43,6 +43,7 @@ export default {
       if (url.pathname === "/post" && req.method === "GET") return new Response(POST_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       if (url.pathname === "/post" && req.method === "POST") return await postPlay(req, env);
       if (url.pathname === "/cfg" && req.method === "POST") return await setCfg(req, env);
+      if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -235,17 +236,34 @@ async function syncSendx(env, c, enrollFor) {
   if (!env.SENDX_API_KEY) return;
   const tags = [];
   if (enrollFor) tags.push(`tj-${c.plan !== "free" ? c.plan + "-" : ""}${enrollFor}`, `tj-${enrollFor}`);
-  const r = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", {
-    method: "POST",
-    headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: c.email,
-      firstName: c.first_name || "",
-      customFields: { tj_plan: c.plan, tj_status: c.status, tj_billing: c.billing || "", phone: c.phone || "" },
-      tags: [...new Set(tags)],
-    }),
-  });
-  if (!r.ok) throw new Error(`sendx ${r.status} ${await r.text()}`);
+  const identify = async (t) => {
+    const r = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", {
+      method: "POST",
+      headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: c.email,
+        firstName: c.first_name || "",
+        customFields: { tj_plan: c.plan, tj_status: c.status, tj_billing: c.billing || "", phone: c.phone || "" },
+        tags: t,
+      }),
+    });
+    if (!r.ok) throw new Error(`sendx ${r.status} ${await r.text()}`);
+  };
+  // One tag per call: when two tags arrived in one call, SendX only started one "tag added"
+  // workflow (a Premium member never entered "Member: Premium"). Plan tag goes first.
+  const uniq = [...new Set(tags)];
+  if (!uniq.length) return identify([]);
+  for (const t of uniq) await identify([t]);
+}
+
+// POST /test-sync?key=ADMIN_KEY {email, first_name, plan, status}: admin-only check that a status
+// change reaches SendX and starts the right workflow. Writes nothing to KV.
+async function testSync(req, url, env) {
+  if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  const f = await req.json();
+  const c = { email: String(f.email || "").toLowerCase(), first_name: f.first_name || "", plan: f.plan || "free", status: f.status || "lead", billing: f.billing || "" };
+  await syncSendx(env, c, c.status);
+  return json({ ok: true, synced: c });
 }
 
 // POST /resync?key=ADMIN_KEY : push every saved contact to the email/SMS platforms again
