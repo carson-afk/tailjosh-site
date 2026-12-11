@@ -16,6 +16,7 @@
 // Settings (Cloudflare > Worker > Settings > Variables):
 //   WHOP_API_KEY*, WHOP_WEBHOOK_SECRET*,
 //   WHOP_DAILY_PRODUCT_ID, WHOP_PREMIUM_PRODUCT_ID, ADMIN_KEY*,
+//   META_CAPI_TOKEN*, META_PIXEL_ID (Meta Conversions API: server-side Lead events),
 //   SENDX_API_KEY* (email platform; SendX workflows start from segments/tags),
 //   SUBTEXT_API_KEY*, SUBTEXT_API_BASE (once Subtext gives API access)
 //   (* = add as an encrypted secret)
@@ -31,7 +32,7 @@ export default {
     const cors = corsHeaders(req);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     try {
-      if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors);
+      if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors, ctx);
       if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env);
       if (url.pathname === "/export" && req.method === "GET") return await exportCsv(url, env);
       if (url.pathname === "/resync" && req.method === "POST") return await resync(url, env);
@@ -45,7 +46,7 @@ export default {
 };
 
 // ---------------- Free-play form ----------------
-async function lead(req, env, cors) {
+async function lead(req, env, cors, ctx) {
   const ct = req.headers.get("content-type") || "";
   const f = ct.includes("application/json") ? await req.json() : Object.fromEntries(await req.formData());
   if (f.company) return json({ ok: true }, 200, cors); // honeypot: bots fill hidden fields
@@ -81,8 +82,50 @@ async function lead(req, env, cors) {
   };
   await putContact(env, c);
   const isNew = !prev.email;
+  // Tell Meta about the signup from the server too, so ad blockers can't hide it.
+  const capi = metaCapiLead(env, req, f, c).catch((e) => console.error("meta capi", e));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(capi); else await capi;
   await syncAll(env, c, isNew ? "lead" : null);
   return json({ ok: true }, 200, cors);
+}
+
+// ---------------- Meta Conversions API ----------------
+// Sends the same Lead the browser pixel sends, with the same event_id, so Meta counts it once
+// (browser + server are de-duplicated) but still sees signups from browsers that block the pixel.
+// Needs secret META_CAPI_TOKEN (Events Manager > dataset > Settings > Generate access token)
+// and var META_PIXEL_ID. Optional: META_TEST_EVENT_CODE (shows events in Test events tab).
+async function metaCapiLead(env, req, f, c) {
+  if (!env.META_CAPI_TOKEN || !env.META_PIXEL_ID) return;
+  const user_data = {
+    em: [await sha256(c.email)],
+    external_id: [await sha256(c.email)],
+    client_ip_address: req.headers.get("cf-connecting-ip") || undefined,
+    client_user_agent: clip(f.user_agent, 500) || req.headers.get("user-agent") || undefined,
+  };
+  if (c.phone) user_data.ph = [await sha256(c.phone.replace(/\D/g, ""))];
+  if (c.first_name) user_data.fn = [await sha256(c.first_name.toLowerCase())];
+  if (f.fbp) user_data.fbp = clip(f.fbp, 200);
+  if (f.fbc) user_data.fbc = clip(f.fbc, 500);
+  const event = {
+    event_name: "Lead",
+    event_time: Math.floor(Date.now() / 1000),
+    action_source: "website",
+    event_source_url: clip(f.page, 500) || "https://tailjosh.com/",
+    user_data,
+    custom_data: { content_name: "free_play" },
+  };
+  if (f.event_id) event.event_id = clip(f.event_id, 100);
+  const body = { data: [event], access_token: env.META_CAPI_TOKEN };
+  if (env.META_TEST_EVENT_CODE) body.test_event_code = env.META_TEST_EVENT_CODE;
+  const v = env.META_API_VERSION || "v26.0";
+  const r = await fetch(`https://graph.facebook.com/${v}/${env.META_PIXEL_ID}/events`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`capi ${r.status} ${await r.text()}`);
+}
+async function sha256(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s).trim().toLowerCase()));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // ---------------- Whop webhooks ----------------

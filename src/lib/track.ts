@@ -43,12 +43,20 @@ if (C.googleTagId) {
 }
 // List price per plan, sent with InitiateCheckout so Meta can optimize toward higher-value plans.
 const PLAN_VALUE: Record<string, number> = { daily: 30, premiumMonthly: 49.99, premiumAnnual: 499 }
-export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, string> = {}) {
+// IDs that let Meta match a server-side (Conversions API) Lead to this visitor and de-duplicate it.
+function cookie(n: string) { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : "" }
+export function metaIds() {
+  const event_id = (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)
+  let fbc = cookie("_fbc")
+  if (!fbc) { try { const id = sessionStorage.getItem("tj_fbclid"); if (id) fbc = "fb.1." + Date.now() + "." + id } catch { /* */ } }
+  return { event_id, fbp: cookie("_fbp"), fbc }
+}
+export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, string> = {}, eventID?: string) {
   const full: Record<string, string | number> = { ...data }
   if (evt === "InitiateCheckout" && data.content_name && PLAN_VALUE[data.content_name]) {
     full.value = PLAN_VALUE[data.content_name]; full.currency = "USD"
   }
-  if (w.fbq) w.fbq("track", evt, full)
+  if (w.fbq) eventID ? w.fbq("track", evt, full, { eventID }) : w.fbq("track", evt, full)
   if (w.gtag) w.gtag("event", evt === "Lead" ? "generate_lead" : "begin_checkout", full)
 }
 

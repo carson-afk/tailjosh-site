@@ -7,7 +7,7 @@ import { BorderBeam } from "@/components/ui/border-beam"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
 import { fmt, sale, saleOn, salePrice, useCountdown, withPromo } from "@/lib/sale"
-import { C, attribution, track } from "@/lib/track"
+import { C, attribution, metaIds, track } from "@/lib/track"
 import { badge, bestMultiple, hits, money, quotes } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
@@ -435,17 +435,18 @@ function FreePlay() {
     if (sms && phone.replace(/\D/g, "").length < 10) return setErr("Add a valid mobile number for texts.")
     if (phone && !sms) return setErr("Check the text box to get it by text, or clear the number.")
     if (fd.get("age_21") !== "yes") return setErr("You must be 21 or older.")
+    const ids = metaIds()
     const payload: Record<string, string> = {
       first_name: name, email, phone: sms ? phone : "", sms_consent: sms ? "yes" : "no",
       sms_consent_text: sms ? CONSENT : "", age_21: "yes", page: location.href,
       submitted_at: new Date().toISOString(), user_agent: navigator.userAgent, ...attribution(),
-      company: String(fd.get("company") || ""),
+      company: String(fd.get("company") || ""), ...ids,
     }
     setBusy(true)
     try {
       if (C.leadEndpoint) await fetch(C.leadEndpoint, { method: "POST", mode: "no-cors", body: new URLSearchParams(payload) })
       else console.warn("TJ: leadEndpoint not set; lead not sent", payload)
-      track("Lead"); setSmsOk(sms); setDone(true)
+      track("Lead", {}, ids.event_id); setSmsOk(sms); setDone(true)
     } catch {
       setErr("Something went wrong. Try again.")
     } finally { setBusy(false) }
