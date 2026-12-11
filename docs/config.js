@@ -6,7 +6,7 @@ window.TJ_CONFIG = {
   // Where the free-play / lead form sends sign-ups (name, email, phone, SMS consent, UTM tags).
   // Any URL that accepts a form POST works: Google Apps Script web app, Zapier/Make webhook,
   // or your email/SMS platform's form endpoint.
-  leadEndpoint: "",
+  leadEndpoint: "https://tailjosh-connector.carsonpeters77.workers.dev/lead",
 
   // Checkout links for each plan (from your payment platform). Blank = button scrolls to the form.
   checkout: {
