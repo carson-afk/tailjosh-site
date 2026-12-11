@@ -422,6 +422,14 @@ function FreePlay() {
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState(false)
   const [smsOk, setSmsOk] = useState(false)
+  const [left, setLeft] = useState(4)
+  // After signup, send people straight to the free Whop join page so they get app alerts.
+  useEffect(() => {
+    if (!done) return
+    if (left <= 0) { location.assign(FREE_JOIN); return }
+    const t = setTimeout(() => setLeft(left - 1), 1000)
+    return () => clearTimeout(t)
+  }, [done, left])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -487,11 +495,13 @@ function FreePlay() {
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-r from-gold to-ember text-3xl text-black">✓</div>
               <h3 className="mt-5 text-3xl font-semibold">You're in</h3>
               <p className="mt-2 text-white/60">Check your inbox{smsOk ? " and texts" : ""}. The free play is on its way.</p>
+              <a href={FREE_JOIN} className="mt-6 inline-flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-base font-semibold text-black">Join free in the app (no card)</a>
+              <p className="mt-2 text-xs text-white/45">{left > 0 ? `Taking you there in ${left}…` : "Opening Whop…"} Use this same email.</p>
               <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/30 bg-white/[0.03] p-5 text-left">
                 <p className="font-semibold">📲 Get it as a phone notification too (free)</p>
                 <ol className="mt-3 space-y-2 text-sm text-white/70">
                   <li><b className="text-white">1.</b> Download the Whop app: <a className="text-gold underline" href="https://apps.apple.com/us/app/whop/id1600181492">iPhone</a> · <a className="text-gold underline" href="https://play.google.com/store/apps/details?id=com.whop.whopapp">Android</a></li>
-                  <li><b className="text-white">2.</b> <a className="text-gold underline" href="https://whop.com/tailjosh-com/weekly-free-play/">Join the free play</a> with this same email (no card).</li>
+                  <li><b className="text-white">2.</b> <a className="text-gold underline" href={FREE_JOIN}>Join the free play</a> with this same email (no card).</li>
                   <li><b className="text-white">3.</b> In the app open Tail Josh, then Free play of the week, tap the bell and pick Everything.</li>
                 </ol>
               </div>
@@ -503,6 +513,7 @@ function FreePlay() {
     </section>
   )
 }
+const FREE_JOIN = "https://whop.com/tailjosh-com/weekly-free-play/"
 const CONSENT =
   "Yes, text me picks and offers from Tail Josh at this number, including by automated means. Up to 4 msgs/day. Msg & data rates may apply. Reply STOP to cancel, HELP for help. Consent is not a condition of purchase."
 
