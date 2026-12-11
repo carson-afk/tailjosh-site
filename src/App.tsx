@@ -6,6 +6,7 @@ import { BlurFade } from "@/components/ui/blur-fade"
 import { BorderBeam } from "@/components/ui/border-beam"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
+import { fmt, sale, saleOn, salePrice, useCountdown, withPromo } from "@/lib/sale"
 import { C, attribution, track } from "@/lib/track"
 import { badge, bestMultiple, hits, money, quotes } from "@/data"
 
@@ -15,6 +16,7 @@ const goFree = () => document.getElementById("free")?.scrollIntoView({ behavior:
 export default function App() {
   return (
     <div className="relative overflow-x-clip">
+      <SaleBar />
       <Ticker />
       <Nav />
       <Hero />
@@ -40,6 +42,12 @@ function Ticker() {
       </div>
       <div className="relative min-w-0 flex-1 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
         <Marquee className="p-0 py-1.5 [--duration:38s] [--gap:2rem]" pauseOnHover>
+          {saleOn() && (
+            <a href="#plans" className="flex items-center gap-2 whitespace-nowrap font-semibold text-white">
+              <span className="rounded bg-gradient-to-r from-gold to-ember px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-black">SALE</span>
+              {sale!.percentOff}% off your first payment · ends Dec 31
+            </a>
+          )}
           {hits.map((h) => (
             <span key={h.matchup} className="flex items-center gap-2 whitespace-nowrap text-white/70">
               {h.matchup} · {money(h.stake)} → <b className="text-gold">{money(h.payout)}</b>
@@ -48,6 +56,23 @@ function Ticker() {
         </Marquee>
       </div>
     </div>
+  )
+}
+
+/* ---------------- sale bar ---------------- */
+function SaleBar() {
+  const c = useCountdown()
+  if (!c.live) return null
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return (
+    <a href="#plans" className="relative block overflow-hidden bg-gradient-to-r from-gold via-[#ffa53a] to-ember px-4 py-2 text-center text-[13px] font-semibold text-black">
+      <span className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 animate-[shine_3.5s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+      <span className="relative">
+        {sale!.name}: <b className="font-extrabold">{sale!.percentOff}% off</b><span className="hidden sm:inline"> your first payment</span>
+        <span className="mx-2 opacity-50">·</span>
+        <span className="tabular-nums">{c.d}d {pad(c.h)}h {pad(c.m)}m {pad(c.s)}s</span>
+      </span>
+    </a>
   )
 }
 
@@ -118,6 +143,11 @@ function Hero() {
                 Start 3-day free trial
               </a>
             </div>
+            {saleOn() && (
+              <a href="#plans" className="mt-3 block text-sm text-white/60">
+                <b className="text-gold">{sale!.name}:</b> {sale!.percentOff}% off your first payment, through Dec 31 →
+              </a>
+            )}
           </BlurFade>
         </div>
 
@@ -272,29 +302,32 @@ function HowItWorks() {
 /* ---------------- plans ---------------- */
 function Plans() {
   const [annual, setAnnual] = useState(false)
-  const href = (k: string) => C.checkout?.[k] || "#free"
+  const href = (k: string) => withPromo(C.checkout?.[k]) || "#free"
+  const on = saleOn()
   const onCheckout = (k: string) => () => { if (C.checkout?.[k]) track("InitiateCheckout", { content_name: k }) }
   return (
     <section id="plans" className="scroll-mt-16 border-y border-white/5 bg-panel px-5 py-16">
       <div className="mx-auto max-w-4xl">
-        <SectionHead kicker="Plans" title="Pick your plan" sub="Every plan starts with a 3-day free trial. Cancel before it ends and you pay nothing." />
+        <SectionHead kicker="Plans" title="Pick your plan" sub={on ? `${sale!.name}: ${sale!.percentOff}% off your first payment on every plan, through Dec 31. Every plan still starts with a 3-day free trial.` : "Every plan starts with a 3-day free trial. Cancel before it ends and you pay nothing."} />
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <BlurFade inView>
             <PlanCard
               name="The Daily"
-              price="$30"
-              per="/month"
+              price={on ? fmt(salePrice(30)) : "$30"}
+              was={on ? "$30" : undefined}
+              per={on ? "first month" : "/month"}
               items={[`1 play every day at ${pickTime}`, "By text and email", "Weekly free play included", "Cancel anytime"]}
               cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">Start 3-day free trial</a>}
-              fine="$30/month after your 3-day trial unless you cancel."
+              fine={on ? `3-day free trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
           </BlurFade>
           <BlurFade inView delay={0.1}>
             <PlanCard
               featured
               name="Premium"
-              price={annual ? "$499" : "$49.99"}
-              per={annual ? "/year" : "/month"}
+              price={on ? fmt(salePrice(annual ? 499 : 49.99)) : annual ? "$499" : "$49.99"}
+              was={on ? (annual ? "$499" : "$49.99") : undefined}
+              per={on ? (annual ? "first year" : "first month") : annual ? "/year" : "/month"}
               toggle={
                 <div className="mt-3 inline-flex rounded-full bg-black/50 p-1 text-sm">
                   {[false, true].map((a) => (
@@ -311,7 +344,11 @@ function Plans() {
                   Start 3-day free trial
                 </a>
               }
-              fine={annual ? "$499/year after your 3-day trial unless you cancel." : "$49.99/month after your 3-day trial unless you cancel."}
+              fine={on
+                ? annual
+                  ? `3-day free trial, then ${fmt(salePrice(499))} for your first year, then $499/year. Renews automatically until you cancel. Cancel anytime.`
+                  : `3-day free trial, then ${fmt(salePrice(49.99))} for your first month, then $49.99/month. Renews automatically until you cancel. Cancel anytime.`
+                : annual ? "$499/year after your 3-day trial unless you cancel." : "$49.99/month after your 3-day trial unless you cancel."}
             />
           </BlurFade>
         </div>
@@ -320,12 +357,13 @@ function Plans() {
   )
 }
 
-function PlanCard(p: { name: string; price: string; per: string; items: string[]; cta: ReactNode; fine: string; featured?: boolean; toggle?: ReactNode }) {
+function PlanCard(p: { name: string; price: string; was?: string; per: string; items: string[]; cta: ReactNode; fine: string; featured?: boolean; toggle?: ReactNode }) {
   return (
     <div className={cn("relative flex h-full flex-col overflow-hidden rounded-3xl border p-6", p.featured ? "border-gold/30 bg-gradient-to-b from-[#1d1710] to-panel2" : "border-white/10 bg-panel2")}>
       {p.featured && <BorderBeam size={120} duration={7} colorFrom="#ffc24a" colorTo="#ff7a2f" />}
       {p.featured && <span className="absolute right-5 top-5 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-gold">Most plays</span>}
       <div className="text-lg font-bold">{p.name}</div>
+      {p.was && <div className="mt-2 inline-flex w-fit rounded-full bg-gradient-to-r from-gold to-ember px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-black">{sale?.name} · {sale?.percentOff}% off</div>}
       {p.toggle}
       <div className="mt-4 flex items-baseline gap-1">
         <AnimatePresence mode="popLayout">
@@ -333,6 +371,7 @@ function PlanCard(p: { name: string; price: string; per: string; items: string[]
             {p.price}
           </motion.span>
         </AnimatePresence>
+        {p.was && <s className="text-xl text-white/35">{p.was}</s>}
         <span className="text-white/50">{p.per}</span>
       </div>
       <ul className="mb-6 mt-5 flex-1 space-y-3">

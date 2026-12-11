@@ -15,6 +15,16 @@ window.TJ_CONFIG = {
     premiumAnnual: "https://whop.com/tailjosh-com/premium-ba-6809"   // $499/yr, 3-day free trial
   },
 
+  // Sale. While now < ends, the site shows the sale banner, countdown and sale prices,
+  // and adds ?promoCode=<code> to every checkout link. After it ends, everything reverts on its own.
+  // percentOff applies to the FIRST payment only (matches the Whop promo code setup).
+  sale: {
+    name: "Christmas Sale",
+    code: "XMAS50",
+    percentOff: 50,
+    ends: "2026-12-31T23:59:00-08:00" // Dec 31, 11:59 PM Pacific
+  },
+
   // Link to the public, timestamped record of every pick (wins and losses). Blank = hidden.
   recordUrl: "",
 
