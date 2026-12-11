@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/mona-sans";
 
+@theme inline {
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+}
+
 @theme {
   --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -11,9 +17,6 @@
   --color-ember: #ff7a2f;
   --color-loss: #ff5d5d;
 
-  --animate-marquee: marquee var(--duration) infinite linear;
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
-  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
   --animate-float: float 6s ease-in-out infinite;
 
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(calc(-100% - var(--gap))); } }
