@@ -347,7 +347,7 @@ async function postPlay(req, env) {
   const note = clip(b.why || b.note, 1500);
   if (!play) return json({ error: "Type the play first" }, 400);
   const test = b.test === true;
-  const label = tier === "premium" ? "Premium play" : tier === "free" ? "Free play" : "Play of the day";
+  const label = tier === "premium" ? "Premium play" : tier === "free" ? "Free play of the week" : "Play of the day";
   const out = {};
 
   // 1) Whop chat -> push alert in the Whop app (access follows Whop membership automatically)
@@ -421,7 +421,7 @@ const APP_ANDROID = "https://play.google.com/store/apps/details?id=com.whop.whop
 const FREE_JOIN = "https://whop.com/tailjosh-com/weekly-free-play/";
 function playEmail(label, play, note, when, tier) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
-  const chat = tier === "premium" ? "Premium weekend plays" : tier === "free" ? "Free play" : "Play of the day";
+  const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Play of the day";
   const a = 'style="color:#b45309;font-weight:600"';
   const app = tier === "free"
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
@@ -452,7 +452,7 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 #pv{white-space:pre-wrap;background:#1c1c24;border-radius:12px;padding:14px;font-size:15px;line-height:1.45}
 #out{margin-top:16px;white-space:pre-wrap;color:#ddd}small{color:#8a857c}
 </style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone notification) and emails the same play.</p>
-<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium extra<br><small>Premium only</small></button><button type="button" id="t-free">Free play<br><small>Everyone</small></button></div>
+<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
 <div id="plays"></div><button type="button" class="add" id="add">+ Add another play</button>
 <label for="why">Why (one or two lines, optional)</label><textarea id="why" placeholder="Rangers on a back-to-back, line's good to -125."></textarea>
 <label>Preview (what members see)</label><div id="pv"></div>
@@ -471,12 +471,12 @@ d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
 function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[E[x.sport]+" "+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();
-$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n"):"(your play shows here)")+(w?"\\n\\nWhy: "+w:"")+(tier==="free"?"\\n\\nWant a play like this every day? The Daily and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n"):"(your play shows here)")+(w?"\\n\\nWhy: "+w:"")+(tier==="free"?"\\n\\nWant a play like this every day? The Daily and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
 $("go").onclick=async()=>{const ps=plays();if(!ps.length){$("out").textContent="Type the pick first.";return}
-const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play chat":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+ps.map(line).join("\\n")))return;
+const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+ps.map(line).join("\\n")))return;
 $("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value);localStorage.setItem("tjsport",ps[0].sport)}catch(e){}
 try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim()})});const j=await r.json();
 $("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
