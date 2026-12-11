@@ -48,6 +48,7 @@ export default {
       if (url.pathname === "/members" && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
       if (url.pathname === "/members" && req.method === "POST") return await members(req, env);
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
+      if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -98,6 +99,10 @@ async function lead(req, env, cors, ctx) {
   const capi = metaCapiLead(env, req, f, c).catch((e) => console.error("meta capi", e));
   if (ctx && ctx.waitUntil) ctx.waitUntil(capi); else await capi;
   await syncAll(env, c, isNew ? "lead" : null);
+  if (isNew) {
+    const a = alertOwner(env, c, "lead").catch((e) => console.error("alert", e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(a); else await a;
+  }
   return json({ ok: true }, 200, cors);
 }
 
@@ -201,6 +206,7 @@ async function whop(req, env) {
   // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
+  if (changed) await alertOwner(env, c, c.status).catch((e) => console.error("alert", e));
   return json({ ok: true, plan, status });
 }
 
@@ -369,9 +375,85 @@ function json(o, status = 200, extra = {}) {
 function b64decode(s) { return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)); }
 function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode(b))); return btoa(s); }
 
+// ---------------- Owner alerts: an email to Josh on every signup / status change ----------------
+// Sent as a one-recipient SendX campaign to the "Test inbox (Carson)" segment (cfg test_seg,
+// or cfg alert_seg to point it somewhere else). Plain and easy to scan: who, what, when, what happens next.
+const PLAN_NAME = { daily: "Play of the day", premium: "Premium", free: "Free play of the week" };
+const MEMBERS_URL = "https://tailjosh-connector.carsonpeters77.workers.dev/members";
+function alertContent(c, kind) {
+  const plan = PLAN_NAME[c.plan] || "Free play of the week";
+  const annual = c.plan === "premium" && c.billing === "annual";
+  const price = c.plan === "premium" ? (annual ? "$499/yr" : "$49.99/mo") : c.plan === "daily" ? "$30/mo" : "free";
+  const who = c.first_name || c.email.split("@")[0];
+  const fmt = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
+  const day = (d) => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
+  const plays = c.plan === "premium" ? "Premium plays + the Play of the day" : "the Play of the day";
+  const map = {
+    lead: { emoji: "🆕", subject: `New free signup: ${who} joined the Free play of the week`,
+      head: `${who} signed up for the Free play of the week.`,
+      next: ["They're on your Free play list (they get every weekly free play by email).",
+        "Their welcome email just went out (5 welcome emails over 7 days).",
+        Date.now() < Date.parse("2027-01-01T08:00:00Z") ? "Christmas sale emails go out on day 2 and day 8, and stop if they buy." : "",
+        "They're not in the Whop app unless they tap \"Join free in the app\"."].filter(Boolean) },
+    trial: { emoji: "🎉", subject: `New ${plan} trial: ${who}${annual ? " (annual)" : ""}`,
+      head: `${who} started a 3-day free trial of ${plan} (${price} after the trial).`,
+      next: ["Their trial welcome email just went out, with the 3 steps to get the Whop app.",
+        `They now get ${plays} in the Whop app + by email.`,
+        c.period_end ? `Trial turns paid on ${day(c.period_end)} unless they cancel. They get a reminder the day before.` : "Trial turns paid after 3 days unless they cancel. They get a reminder the day before."] },
+    active: { emoji: "💰", subject: `${who} is now a PAID ${plan} member (${price})`,
+      head: `${who} is now paying for ${plan} (${price}).`,
+      next: [`Their ${plan} member emails are running (tips, no upsells).`,
+        `They keep getting ${plays} in the Whop app + by email.`,
+        c.plan === "daily" ? "Every few weeks they get a friendly nudge to try Premium." : annual ? "They're on the yearly plan." : "They get one nudge toward the yearly plan."].filter(Boolean) },
+    past_due: { emoji: "⚠️", subject: `Card failed: ${who} (${plan})`,
+      head: `${who}'s ${plan} payment failed.`,
+      next: ["The card-failed emails are going out (3 emails with the update-card link).", "Whop retries the card automatically."] },
+    canceled: { emoji: "❌", subject: `Cancelled: ${who} (${plan})`,
+      head: `${who} cancelled ${plan}.`,
+      next: ["They lose access in Whop at the end of what they paid for.", "The win-back emails are going out (they stay on your email list)."] },
+  };
+  const a = map[kind];
+  if (!a) return null;
+  const src = [c.utm_source, c.utm_campaign, c.utm_content].filter(Boolean).join(" / ");
+  const rows = [["Name", c.first_name || "(no name given)"], ["Email", c.email], ["Plan", `${plan} (${price})`], ["When", fmt(c.updated_at || Date.now())], src ? ["Came from", src] : null].filter(Boolean);
+  const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f6f5f2;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111">
+<div style="max-width:520px;margin:0 auto;padding:24px 16px">
+<p style="font-size:20px;font-weight:700;margin:0 0 16px">${a.emoji} ${esc(a.head)}</p>
+<table style="width:100%;background:#fff;border-radius:10px;border:1px solid #e6e2d8;border-collapse:separate;padding:8px 12px;font-size:15px">
+${rows.map(([k, v]) => `<tr><td style="color:#777;padding:6px 8px 6px 0;width:90px">${k}</td><td style="padding:6px 0;font-weight:600">${esc(v)}</td></tr>`).join("")}
+</table>
+<p style="font-weight:700;margin:20px 0 8px">What happens automatically</p>
+<ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.5">${a.next.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul>
+<p style="margin:24px 0"><a href="${MEMBERS_URL}" style="background:#ffb238;color:#111;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;display:inline-block">View them on your Members page</a></p>
+<p style="color:#999;font-size:12px">Only you get this alert. Tail Josh</p></div></body></html>`;
+  return { subject: `${a.emoji} ${a.subject}`, html };
+}
+async function alertOwner(env, c, kind) {
+  const msg = alertContent(c, kind);
+  if (!msg || !env.SENDX_API_KEY) return { email: "skipped" };
+  const seg = (await cfg(env, "alert_seg")) || (await cfg(env, "test_seg"));
+  const sender = await senderId(env);
+  if (!seg || !sender) return { email: "no segment/sender" };
+  const r = await fetch("https://api.sendx.io/api/v1/rest/campaign", {
+    method: "POST", headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `ALERT ${kind} ${c.email} ${new Date().toISOString()}`, subject: msg.subject, sender,
+      previewText: "Tap to see who and what happens next.", htmlCode: msg.html, scheduleType: 1, includedSegments: [seg] }) });
+  return { email: r.ok ? "sent" : `failed ${r.status}: ${(await r.text()).slice(0, 200)}` };
+}
+async function alertTest(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  const c = { first_name: "Test", email: "test@example.com", plan: b.plan || "free", billing: b.billing || "monthly",
+    utm_source: "facebook", utm_campaign: "test alert", updated_at: new Date().toISOString(),
+    period_end: new Date(Date.now() + 3 * 864e5).toISOString() };
+  if (b.preview) return new Response(alertContent(c, b.kind || "lead").html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  return json({ ok: true, ...(await alertOwner(env, c, b.kind || "lead")) });
+}
+
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg"];
+const CFG_KEYS = ["hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
