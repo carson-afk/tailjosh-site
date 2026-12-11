@@ -571,7 +571,7 @@ ${lean ? `<div style="border:1px dashed #bbb;border-radius:12px;padding:14px 16p
 ${upsell}
 <div style="background:#fff7ed;border-radius:10px;padding:12px 14px;margin:0 0 16px;line-height:22px;color:#333;font-size:14px">📲 ${app}</div>
 <p ${p}>Josh</p>
-<p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If gambling stops being fun, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
+<p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If you or someone you know has a gambling problem, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
 </div></body></html>`;
 }
 
