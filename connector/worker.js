@@ -180,7 +180,7 @@ async function syncBeehiiv(env, c, enrollFor) {
   const base = `https://api.beehiiv.com/v2/publications/${env.BEEHIIV_PUB_ID}`;
   const h = { Authorization: `Bearer ${env.BEEHIIV_API_KEY}`, "Content-Type": "application/json" };
   const custom_fields = [
-    { name: "first_name", value: c.first_name || "" },
+    { name: "First Name", value: c.first_name || "" },
     { name: "tj_plan", value: c.plan },
     { name: "tj_status", value: c.status },
     { name: "tj_billing", value: c.billing || "" },
