@@ -338,7 +338,7 @@ function Plans() {
                   ))}
                 </div>
               }
-              items={["15+ plays a week, at least 1 a day", "Extra plays on big slates like Sundays", "By text and email", "Weekly free play included"]}
+              items={["15+ plays a week, at least 1 a day", "More plays on weekends (Saturday + Sunday)", "By text and email", "Weekly free play included"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
