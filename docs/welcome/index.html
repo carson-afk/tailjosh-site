@@ -24,16 +24,16 @@ h1{font-size:34px;line-height:1.1;margin:14px 0 6px;letter-spacing:-.02em}.sub{c
 (function(){var q=new URLSearchParams(location.search);var p=(q.get("plan")||"daily").toLowerCase();var $=function(i){return document.getElementById(i)};
 var bell=function(c){return "Open Tail Josh, tap <b style='display:inline;color:#fff'>"+c+"</b>, tap the bell at the top and pick <b style='display:inline;color:#fff'>Everything</b>."};
 if(p==="premium"){$("badge").textContent="Premium";$("title").textContent="Welcome to Premium. 3 quick steps.";
-$("sub").textContent="At least 1 play every day, 15+ a week, with extra plays every Saturday and Sunday. Your 3 free days start now.";
-$("s3").innerHTML=bell("Play of the day")+" Then do the same for <b style='display:inline;color:#fff'>Premium weekend plays</b> and <b style='display:inline;color:#fff'>Free play</b>.";
+$("sub").textContent="At least 1 play every day and often more than 1, 15+ a week. Your 3 free days start now.";
+$("s3").innerHTML=bell("Play of the day")+" Then do the same for <b style='display:inline;color:#fff'>Premium plays</b> and <b style='display:inline;color:#fff'>Free play of the week</b>.";
 $("extra").innerHTML=(q.get("billing")==="annual")?"<div class='box'><b>You're on the yearly plan.</b> $499/yr, about $100 less than paying monthly. Nothing else to do.</div>":"<div class='box'><b>Tip:</b> on the yearly plan ($499/yr) you save about $100 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
 else if(p==="free"){$("badge").textContent="Free play";$("title").textContent="Your free play is on the way.";
-$("sub").textContent="One free play a week, always sent before the game.";
+$("sub").textContent="One free play every week (any day), always sent before the game.";
 $("s2").innerHTML="Your free access is on that email. Not joined on Whop yet? <a href='https://whop.com/tailjosh-com/weekly-free-play/'>Join the free play here</a> (no card).";
-$("s3").innerHTML=bell("Free play");
+$("s3").innerHTML=bell("Free play of the week");
 $("extra").innerHTML="<div class='box'><b>Want a play every day?</b><br>The Daily ($30/mo) and Premium both start with 3 days free. Cancel any time before it renews.<br><a class='cta' href='/#plans'>See the plans</a></div>";}
 else{$("badge").textContent="The Daily";$("title").textContent="Welcome to The Daily. 3 quick steps.";
 $("sub").textContent="One play every day at 1 PM ET, the same one I'm betting. Your 3 free days start now.";
-$("s3").innerHTML=bell("Play of the day")+" Do the same for <b style='display:inline;color:#fff'>Free play</b> to get the weekly free one too.";}
+$("s3").innerHTML=bell("Play of the day")+" Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";}
 document.title=$("title").textContent+" | Tail Josh";})();
 </script></body></html>

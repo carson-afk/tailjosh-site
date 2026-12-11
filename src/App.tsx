@@ -339,7 +339,7 @@ function Plans() {
                   ))}
                 </div>
               }
-              items={["15+ plays a week, at least 1 a day", "More plays on weekends (Saturday + Sunday)", "A notification right to your phone + email", "Weekly free play included"]}
+              items={["15+ plays a week, at least 1 a day", "Often more than 1 play a day", "A notification right to your phone + email", "Weekly free play included"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
@@ -492,7 +492,7 @@ function FreePlay() {
                 <ol className="mt-3 space-y-2 text-sm text-white/70">
                   <li><b className="text-white">1.</b> Download the Whop app: <a className="text-gold underline" href="https://apps.apple.com/us/app/whop/id1600181492">iPhone</a> · <a className="text-gold underline" href="https://play.google.com/store/apps/details?id=com.whop.whopapp">Android</a></li>
                   <li><b className="text-white">2.</b> <a className="text-gold underline" href="https://whop.com/tailjosh-com/weekly-free-play/">Join the free play</a> with this same email (no card).</li>
-                  <li><b className="text-white">3.</b> In the app open Tail Josh, then Free play, tap the bell and pick Everything.</li>
+                  <li><b className="text-white">3.</b> In the app open Tail Josh, then Free play of the week, tap the bell and pick Everything.</li>
                 </ol>
               </div>
               <a href="#plans" className="mt-6 inline-flex rounded-full bg-white px-6 py-3 font-bold text-black">Want one every day? Try 3 days free</a>
