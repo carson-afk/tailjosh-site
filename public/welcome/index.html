@@ -26,7 +26,7 @@ var bell=function(c){return "Open Tail Josh, tap <b style='display:inline;color:
 if(p==="premium"){$("badge").textContent="Premium";$("title").textContent="Welcome to Premium. 3 quick steps.";
 $("sub").textContent="At least 1 play every day, 15+ a week, with extra plays every Saturday and Sunday. Your 3 free days start now.";
 $("s3").innerHTML=bell("Play of the day")+" Then do the same for <b style='display:inline;color:#fff'>Premium weekend plays</b> and <b style='display:inline;color:#fff'>Free play</b>.";
-$("extra").innerHTML="<div class='box'><b>Tip:</b> on the yearly plan ($499/yr) you save about $100 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
+$("extra").innerHTML=(q.get("billing")==="annual")?"<div class='box'><b>You're on the yearly plan.</b> $499/yr, about $100 less than paying monthly. Nothing else to do.</div>":"<div class='box'><b>Tip:</b> on the yearly plan ($499/yr) you save about $100 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
 else if(p==="free"){$("badge").textContent="Free play";$("title").textContent="Your free play is on the way.";
 $("sub").textContent="One free play a week, always sent before the game.";
 $("s2").innerHTML="Your free access is on that email. Not joined on Whop yet? <a href='https://whop.com/tailjosh-com/weekly-free-play/'>Join the free play here</a> (no card).";
