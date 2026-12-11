@@ -2,6 +2,7 @@
 type Cfg = {
   leadEndpoint?: string
   checkout?: Record<string, string>
+  sale?: { name: string; code: string; percentOff: number; ends: string }
   recordUrl?: string
   metaPixelId?: string
   googleTagId?: string
