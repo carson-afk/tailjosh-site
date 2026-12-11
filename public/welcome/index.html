@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>You're in | Tail Josh</title><link rel="icon" href="/assets/favicon.svg?v=2"><link rel="shortcut icon" href="/favicon.ico?v=2"><link rel="stylesheet" href="/legal.css">
+<style>
+.w{max-width:560px;margin:0 auto;padding:28px 20px 60px}.badge{display:inline-block;border:1px solid rgba(255,194,74,.5);color:#ffc24a;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700}
+h1{font-size:34px;line-height:1.1;margin:14px 0 6px;letter-spacing:-.02em}.sub{color:#b9b9c2;margin:0 0 22px}
+.step{display:flex;gap:14px;background:#111118;border:1px solid #23232c;border-radius:16px;padding:16px;margin:0 0 12px}.n{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ffe08a,#ffc24a 45%,#ff7a2f);color:#000;font-weight:900;display:grid;place-items:center}
+.step b{display:block;color:#fff;margin-bottom:4px}.step p{margin:0;color:#b9b9c2;font-size:15px}
+.stores{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.store{background:#fff;color:#000;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 14px;font-size:14px}
+.box{background:#16120a;border:1px solid rgba(255,194,74,.35);border-radius:16px;padding:16px;margin-top:18px;color:#e9e9ee}.box a.cta{display:inline-block;margin-top:10px;background:#ffc24a;color:#000;font-weight:800;text-decoration:none;border-radius:99px;padding:10px 18px}
+.small{color:#888;font-size:13px;margin-top:22px}
+</style></head><body>
+<header class="nav"><div class="wrap nav-in"><a href="/" class="logo">Tail<span>Josh</span></a></div></header>
+<main class="w">
+<span class="badge" id="badge">You're in</span>
+<h1 id="title">You're in. 3 quick steps.</h1>
+<p class="sub" id="sub"></p>
+<div class="step"><div class="n">1</div><div><b>Download the free Whop app</b><p>That's where your plays show up as a notification.</p>
+<div class="stores"><a class="store" href="https://apps.apple.com/us/app/whop/id1600181492"> App Store</a><a class="store" href="https://play.google.com/store/apps/details?id=com.whop.whopapp">▶ Google Play</a></div></div></div>
+<div class="step"><div class="n">2</div><div><b>Sign in with the same email you used here</b><p id="s2">Your access is already on that email. Nothing else to buy.</p></div></div>
+<div class="step"><div class="n">3</div><div><b>Turn on notifications</b><p id="s3"></p></div></div>
+<div id="extra"></div>
+<p class="small">Every play also goes to your email. Questions? <a href="mailto:support@tailjosh.com">support@tailjosh.com</a><br>21+ only. Picks are opinions, not guarantees. Gambling problem? Call 1-800-GAMBLER.</p>
+</main>
+<script>
+(function(){var q=new URLSearchParams(location.search);var p=(q.get("plan")||"daily").toLowerCase();var $=function(i){return document.getElementById(i)};
+var bell=function(c){return "Open Tail Josh, tap <b style='display:inline;color:#fff'>"+c+"</b>, tap the bell at the top and pick <b style='display:inline;color:#fff'>Everything</b>."};
+if(p==="premium"){$("badge").textContent="Premium";$("title").textContent="Welcome to Premium. 3 quick steps.";
+$("sub").textContent="At least 1 play every day, 15+ a week, with extra plays every Saturday and Sunday. Your 3 free days start now.";
+$("s3").innerHTML=bell("Play of the day")+" Then do the same for <b style='display:inline;color:#fff'>Premium weekend plays</b> and <b style='display:inline;color:#fff'>Free play</b>.";
+$("extra").innerHTML="<div class='box'><b>Tip:</b> on the yearly plan ($499/yr) you save about $100 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
+else if(p==="free"){$("badge").textContent="Free play";$("title").textContent="Your free play is on the way.";
+$("sub").textContent="One free play a week, always sent before the game.";
+$("s2").innerHTML="Your free access is on that email. Not joined on Whop yet? <a href='https://whop.com/tailjosh-com/weekly-free-play/'>Join the free play here</a> (no card).";
+$("s3").innerHTML=bell("Free play");
+$("extra").innerHTML="<div class='box'><b>Want a play every day?</b><br>The Daily ($30/mo) and Premium both start with 3 days free. Cancel any time before it renews.<br><a class='cta' href='/#plans'>See the plans</a></div>";}
+else{$("badge").textContent="The Daily";$("title").textContent="Welcome to The Daily. 3 quick steps.";
+$("sub").textContent="One play every day at 1 PM ET, the same one I'm betting. Your 3 free days start now.";
+$("s3").innerHTML=bell("Play of the day")+" Do the same for <b style='display:inline;color:#fff'>Free play</b> to get the weekly free one too.";}
+document.title=$("title").textContent+" | Tail Josh";})();
+</script></body></html>

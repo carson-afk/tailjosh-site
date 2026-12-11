@@ -325,8 +325,8 @@ function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["hook_daily", "hook_premium", "seg_daily", "seg_premium", "sender", "test_seg"];
-const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA" }; // SendX "Daily plays (trial + paid)"
+const CFG_KEYS = ["hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg"];
+const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
 async function setCfg(req, env) {
@@ -340,11 +340,14 @@ async function setCfg(req, env) {
 async function postPlay(req, env) {
   const b = await req.json().catch(() => ({}));
   if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
-  const tier = b.tier === "premium" ? "premium" : "daily";
-  const play = clip(b.play, 1500), note = clip(b.note, 1500);
+  const tier = b.tier === "premium" ? "premium" : b.tier === "free" ? "free" : "daily";
+  // Structured plays -> one clean line each: "🏒 Red Wings ML (-115) · 1u · 7 PM ET"
+  const lines = Array.isArray(b.plays) ? b.plays.slice(0, 10).map(playLine).filter(Boolean) : [];
+  const play = lines.length ? lines.join("\n") : clip(b.play, 1500);
+  const note = clip(b.why || b.note, 1500);
   if (!play) return json({ error: "Type the play first" }, 400);
   const test = b.test === true;
-  const label = tier === "premium" ? "Premium play" : "Play of the day";
+  const label = tier === "premium" ? "Premium play" : tier === "free" ? "Free play" : "Play of the day";
   const out = {};
 
   // 1) Whop chat -> push alert in the Whop app (access follows Whop membership automatically)
@@ -352,7 +355,7 @@ async function postPlay(req, env) {
   if (!hook) out.whop = "no webhook saved";
   else {
     const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: `${test ? "TEST (ignore) · " : ""}${label}\n\n${play}${note ? `\n\n${note}` : ""}\n\n21+. Bet only what you can afford to lose.` }) });
+      body: JSON.stringify({ content: chatText(label, play, note, test, tier) }) });
     out.whop = r.ok ? "posted" : `failed ${r.status}`;
   }
 
@@ -363,11 +366,12 @@ async function postPlay(req, env) {
   else if (!seg) out.email = "no segment saved";
   else {
     const when = new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    const subject = clip(b.subject, 200) || `${label}: ${play.split("\n")[0].slice(0, 80)}`;
+    const first = play.split("\n")[0].replace(/^\S+\s/, (m) => (/[A-Za-z0-9]/.test(m) ? m : ""));
+    const subject = clip(b.subject, 200) || `${test ? "TEST " : ""}${label}: ${first.slice(0, 80)}${lines.length > 1 ? ` +${lines.length - 1} more` : ""}`;
     const body = {
       name: `${test ? "TEST " : ""}${label} ${new Date().toISOString()}`,
       subject, sender, previewText: `${when} ET. Bet size inside.`,
-      htmlCode: playEmail(label, play, note, when, tier === "premium" ? "Premium weekend plays" : "Play of the day"), scheduleType: 1,
+      htmlCode: playEmail(label, play, note, when, tier), scheduleType: 1,
     };
     body.includedSegments = [seg];
     {
@@ -382,6 +386,24 @@ async function postPlay(req, env) {
 }
 
 // SendX REST wants the encrypted sender id (sender_xxx). Look it up once by email and cache it.
+const SPORT_EMOJI = { nfl: "🏈", ncaaf: "🏈", nba: "🏀", ncaab: "🏀", wnba: "🏀", nhl: "🏒", mlb: "⚾", soccer: "⚽", ufc: "🥊", tennis: "🎾", golf: "⛳", other: "🎯" };
+function playLine(x) {
+  if (!x || typeof x !== "object") return "";
+  const pick = clip(x.pick, 200).trim();
+  if (!pick) return "";
+  const emoji = SPORT_EMOJI[String(x.sport || "").toLowerCase()] || "🎯";
+  let odds = clip(x.odds, 12).trim();
+  if (/^\d+$/.test(odds)) odds = "+" + odds; // "115" -> "+115"
+  const units = clip(x.units, 8).trim().replace(/u(nits?)?$/i, "");
+  const time = clip(x.time, 40).trim();
+  return [`${emoji} ${pick}${odds ? ` (${odds})` : ""}`, units ? `${units}u` : "", time].filter(Boolean).join(" · ");
+}
+function chatText(label, play, note, test, tier) {
+  const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+  const upsell = tier === "free" ? "\n\nWant a play like this every day? The Daily and Premium start with 3 days free: tailjosh.com/#plans" : "";
+  return `${test ? "TEST (ignore) · " : ""}${label.toUpperCase()} · ${day}\n\n${play}${note ? `\n\nWhy: ${note}` : ""}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
+}
+
 async function senderId(env) {
   let s = await cfg(env, "sender");
   if (s.startsWith("sender_") || !env.SENDX_API_KEY) return s;
@@ -394,14 +416,25 @@ async function senderId(env) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nl = (s) => esc(s).replace(/\n/g, "<br>");
-function playEmail(label, play, note, when, chat) {
+const APP_IOS = "https://apps.apple.com/us/app/whop/id1600181492";
+const APP_ANDROID = "https://play.google.com/store/apps/details?id=com.whop.whopapp";
+const FREE_JOIN = "https://whop.com/tailjosh-com/weekly-free-play/";
+function playEmail(label, play, note, when, tier) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
+  const chat = tier === "premium" ? "Premium weekend plays" : tier === "free" ? "Free play" : "Play of the day";
+  const a = 'style="color:#b45309;font-weight:600"';
+  const app = tier === "free"
+    ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
+    : `<b>Get it as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything.`;
+  const upsell = tier === "free"
+    ? `<p ${p}>Want a play like this every day? The Daily and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/#plans">See the plans</a>.</p>` : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
 <div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(play)}</div>
-${note ? `<p ${p}>${nl(note)}</p>` : ""}
-<p ${p}>Same play is in the Whop app under <b>${chat}</b>. Turn notifications to Everything there and it buzzes your phone.</p>
+${note ? `<p ${p}><b>Why:</b> ${nl(note)}</p>` : ""}
+${upsell}
+<div style="background:#fff7ed;border-radius:10px;padding:12px 14px;margin:0 0 16px;line-height:22px;color:#333;font-size:14px">📲 ${app}</div>
 <p ${p}>Josh</p>
 <p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If gambling stops being fun, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
 </div></body></html>`;
@@ -411,22 +444,40 @@ const POST_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><m
 <title>Post a play · Tail Josh</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0b0b0f;color:#f4f1ea;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
 main{max-width:520px;margin:0 auto;padding:22px 16px 60px}h1{font-size:26px;margin:0 0 4px}p{color:#b8b2a6;margin:0 0 18px}
-label{display:block;font-weight:600;margin:14px 0 6px}textarea,input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff}
-textarea{min-height:110px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{padding:14px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff;font:inherit;font-weight:600}
-.seg button.on{background:#ffb238;color:#111;border-color:#ffb238}#go{margin-top:20px;width:100%;padding:16px;border:0;border-radius:12px;background:#ffb238;color:#111;font:inherit;font-weight:800;font-size:18px}
+label{display:block;font-weight:600;margin:14px 0 6px}textarea,input,select{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff}
+textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.seg button{padding:14px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff;font:inherit;font-weight:600}
+.seg button.on{background:#ffb238;color:#111;border-color:#ffb238}.btn{margin-top:20px;width:100%;padding:16px;border:0;border-radius:12px;background:#ffb238;color:#111;font:inherit;font-weight:800;font-size:18px}
+.card{border:1px solid #2a2a33;border-radius:12px;padding:12px;margin-top:12px;background:#111118}.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.row label{margin-top:8px;font-size:13px;color:#b8b2a6}
+.add{background:none;border:1px dashed #444;color:#ddd;border-radius:10px;padding:10px;width:100%;margin-top:10px;font:inherit}.x{float:right;background:none;border:0;color:#888;font-size:13px}
+#pv{white-space:pre-wrap;background:#1c1c24;border-radius:12px;padding:14px;font-size:15px;line-height:1.45}
 #out{margin-top:16px;white-space:pre-wrap;color:#ddd}small{color:#8a857c}
-</style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone alert) and emails the same play.</p>
-<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium extra<br><small>Premium only</small></button></div>
-<label for="play">The play</label><textarea id="play" placeholder="Red Wings ML -115 vs Rangers, 7 PM ET&#10;1 unit"></textarea>
-<label for="note">Note (optional)</label><textarea id="note" style="min-height:70px" placeholder="Line's good to -125."></textarea>
+</style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone notification) and emails the same play.</p>
+<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>Daily + Premium</small></button><button type="button" id="t-premium">Premium extra<br><small>Premium only</small></button><button type="button" id="t-free">Free play<br><small>Everyone</small></button></div>
+<div id="plays"></div><button type="button" class="add" id="add">+ Add another play</button>
+<label for="why">Why (one or two lines, optional)</label><textarea id="why" placeholder="Rangers on a back-to-back, line's good to -125."></textarea>
+<label>Preview (what members see)</label><div id="pv"></div>
 <label for="key">Admin key <small>(saved on this phone)</small></label><input id="key" type="password" autocomplete="current-password">
-<button id="go" type="button">Send play</button><div id="out"></div></main>
+<button id="go" class="btn" type="button">Send play</button><div id="out"></div></main>
 <script>{let tier="daily";const $=id=>document.getElementById(id);
+const E={nfl:"🏈",ncaaf:"🏈",nba:"🏀",ncaab:"🏀",wnba:"🏀",nhl:"🏒",mlb:"⚾",soccer:"⚽",ufc:"🥊",tennis:"🎾",golf:"⛳",other:"🎯"};
+const N={nfl:"NFL",ncaaf:"College FB",nba:"NBA",ncaab:"College BB",wnba:"WNBA",nhl:"NHL",mlb:"MLB",soccer:"Soccer",ufc:"UFC",tennis:"Tennis",golf:"Golf",other:"Other"};
+let last="nfl";try{last=localStorage.getItem("tjsport")||"nfl"}catch(e){}
+function addPlay(){const d=document.createElement("div");d.className="card";
+d.innerHTML='<button type="button" class="x">remove</button><label>Sport</label><select class="sp">'+Object.keys(N).map(k=>'<option value="'+k+'">'+E[k]+" "+N[k]+"</option>").join("")+'</select>'
++'<label>Pick</label><input class="pk" placeholder="Red Wings ML">'
++'<div class="row"><div><label>Odds</label><input class="od" inputmode="numeric" placeholder="-115"></div><div><label>Units</label><input class="un" inputmode="decimal" placeholder="1"></div><div><label>Game time</label><input class="tm" placeholder="7 PM ET"></div></div>';
+d.querySelector(".sp").value=last;d.querySelector(".x").onclick=()=>{if(document.querySelectorAll("#plays .card").length>1){d.remove();pv()}};
+d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
+function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
+function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[E[x.sport]+" "+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
+function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n"):"(your play shows here)")+(w?"\\n\\nWhy: "+w:"")+(tier==="free"?"\\n\\nWant a play like this every day? The Daily and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("add").onclick=addPlay;$("why").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
-for(const t of ["daily","premium"])$("t-"+t).onclick=()=>{tier=t;$("t-daily").classList.toggle("on",t==="daily");$("t-premium").classList.toggle("on",t==="premium")};
-$("go").onclick=async()=>{const play=$("play").value.trim();if(!play){$("out").textContent="Type the play first.";return}
-const who=tier==="premium"?"Premium members":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+play))return;
-$("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value)}catch(e){}
-try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,play,note:$("note").value})});const j=await r.json();
-$("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("play").value="";$("note").value=""}}catch(e){$("out").textContent="Network error, try again."}
+for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
+$("go").onclick=async()=>{const ps=plays();if(!ps.length){$("out").textContent="Type the pick first.";return}
+const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play chat":"Daily + Premium members";if(!window.confirm("Send to "+who+" now?\\n\\n"+ps.map(line).join("\\n")))return;
+$("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value);localStorage.setItem("tjsport",ps[0].sport)}catch(e){}
+try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim()})});const j=await r.json();
+$("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
 $("go").disabled=false}}</script></body></html>`;

@@ -486,7 +486,15 @@ function FreePlay() {
             <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="py-6 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-r from-gold to-ember text-3xl text-black">✓</div>
               <h3 className="mt-5 text-3xl font-semibold">You're in</h3>
-              <p className="mt-2 text-white/60">Watch your inbox{smsOk ? " and texts" : ""}. The free play drops this week.</p>
+              <p className="mt-2 text-white/60">Check your inbox{smsOk ? " and texts" : ""}. The free play is on its way.</p>
+              <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/30 bg-white/[0.03] p-5 text-left">
+                <p className="font-semibold">📲 Get it as a phone notification too (free)</p>
+                <ol className="mt-3 space-y-2 text-sm text-white/70">
+                  <li><b className="text-white">1.</b> Download the Whop app: <a className="text-gold underline" href="https://apps.apple.com/us/app/whop/id1600181492">iPhone</a> · <a className="text-gold underline" href="https://play.google.com/store/apps/details?id=com.whop.whopapp">Android</a></li>
+                  <li><b className="text-white">2.</b> <a className="text-gold underline" href="https://whop.com/tailjosh-com/weekly-free-play/">Join the free play</a> with this same email (no card).</li>
+                  <li><b className="text-white">3.</b> In the app open Tail Josh, then Free play, tap the bell and pick Everything.</li>
+                </ol>
+              </div>
               <a href="#plans" className="mt-6 inline-flex rounded-full bg-white px-6 py-3 font-bold text-black">Want one every day? Try 3 days free</a>
             </motion.div>
           )}
