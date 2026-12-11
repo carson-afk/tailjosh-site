@@ -358,7 +358,7 @@ async function postPlay(req, env) {
 
   // 2) Email via SendX campaign, sent now, to the tier's segment
   const seg = await cfg(env, test ? "test_seg" : `seg_${tier}`);
-  const sender = await cfg(env, "sender");
+  const sender = await senderId(env);
   if (!env.SENDX_API_KEY || !sender) out.email = "SendX not set up";
   else if (!seg) out.email = "no segment saved";
   else {
@@ -379,6 +379,17 @@ async function postPlay(req, env) {
   }
   const ok = out.whop === "posted" && out.email === "sent";
   return json({ ok, tier, ...out }, ok ? 200 : 207);
+}
+
+// SendX REST wants the encrypted sender id (sender_xxx). Look it up once by email and cache it.
+async function senderId(env) {
+  let s = await cfg(env, "sender");
+  if (s.startsWith("sender_") || !env.SENDX_API_KEY) return s;
+  const r = await fetch("https://api.sendx.io/api/v1/rest/sender", { headers: { "X-Team-ApiKey": env.SENDX_API_KEY } });
+  const list = r.ok ? await r.json() : [];
+  const hit = (Array.isArray(list) ? list : list.data || []).find((x) => String(x.email).toLowerCase() === "support@tailjosh.com");
+  if (hit && hit.id) { s = String(hit.id); if (!s.startsWith("sender_")) s = `sender_${s}`; await env.CONTACTS.put("cfg:sender", s); }
+  return s;
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
