@@ -140,7 +140,9 @@ async function whop(req, env) {
   };
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
-  await syncAll(env, c, changed ? c.status : null);
+  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (AUTOMATIONS key "trial_ending").
+  const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
+  await syncAll(env, c, enroll);
   return json({ ok: true, plan, status });
 }
 
