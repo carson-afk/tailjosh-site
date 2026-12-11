@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/mona-sans";
 
+@theme inline {
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+}
+
 @theme {
   --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -11,9 +17,6 @@
   --color-ember: #ff7a2f;
   --color-loss: #ff5d5d;
 
-  --animate-marquee: marquee var(--duration) infinite linear;
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
-  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
   --animate-float: float 6s ease-in-out infinite;
 
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(calc(-100% - var(--gap))); } }
@@ -32,4 +35,4 @@ body { background: var(--color-ink); color: #f4f4f5; -webkit-font-smoothing: ant
 .text-gold-grad { background: linear-gradient(100deg, #ffe08a 0%, #ffc24a 40%, #ff7a2f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .grain::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 40px #151823 inset; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *:not(.animate-marquee), *::before, *::after { animation: none !important; transition: none !important; } }

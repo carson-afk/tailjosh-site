@@ -1,4 +1,4 @@
-// Every number here is read off a real Polymarket slip (see public/assets/receipts/).
+// Every number here is read off a real slip from Josh's Polymarket or sportsbook history (see public/assets/receipts/).
 // Update only from real slips. Never round up or invent.
 
 export const badge = "Global Top 0.1%"
@@ -7,12 +7,19 @@ export type Hit = { matchup: string; bet: string; stake: number; payout: number;
 
 export const hits: Hit[] = [
   { matchup: "Eagles vs. Commanders", bet: "3-leg combo", stake: 1000, payout: 8610, when: "Nov 2026", img: "/assets/receipts/eagles-commanders.png" },
+  { matchup: "Seahawks vs. Rams", bet: "4-leg same-game parlay", stake: 50, payout: 499.7, when: "Jan 2026", img: "/assets/receipts/rb-seahawks-sgp.png" },
   { matchup: "Vikings vs. Patriots", bet: "5-leg combo", stake: 500, payout: 3180, when: "Dec 2026", img: "/assets/receipts/vikings-patriots.png" },
   { matchup: "NBA", bet: "3-leg combo", stake: 500, payout: 2280, when: "Nov 2026", img: "/assets/receipts/nba-3leg.png" },
   { matchup: "Bills vs. Rams", bet: "Blake Corum 1+ TD", stake: 300, payout: 1238.08, when: "Oct 2026", img: "/assets/receipts/corum-td.png" },
+  { matchup: "Brazil vs. Norway", bet: "Norway to qualify", stake: 347.95, payout: 1043.85, when: "Jul 2026", img: "/assets/receipts/rb-norway.png" },
+  { matchup: "Mexico vs. England", bet: "Bellingham to score", stake: 211, payout: 1002.25, when: "Jul 2026", img: "/assets/receipts/rb-bellingham.png" },
   { matchup: "49ers vs. Seahawks", bet: "49ers to win", stake: 361.98, payout: 886.63, when: "Oct 2026", img: "/assets/receipts/49ers-ml.png" },
   { matchup: "Raiders vs. Jets", bet: "Raiders to win", stake: 400, payout: 842.55, when: "Nov 2026", img: "/assets/receipts/raiders-ml.png" },
+  { matchup: "Athletics vs. Angels", bet: "Athletics -2.0", stake: 299.69, payout: 701.27, when: "Jun 2026", img: "/assets/receipts/rb-athletics.png" },
 ]
+
+// Highest payout multiple among the slips shown, rounded down (never up).
+export const bestMultiple = Math.floor(Math.max(...hits.map((h) => h.payout / h.stake)) * 10) / 10
 
 export type Quote = { name: string; text: string; detail?: string; note?: string }
 
@@ -21,7 +28,7 @@ export const quotes: Quote[] = [
   { name: "Colby", text: "I started using Josh's picks for football and was already seeing profits. But once NHL season started, the picks became unstoppable. I haven't looked back since. The consistency has been incredible, and I'm glad I got on board." },
   { name: "Jamie", text: "I've tried different picks and strategies, but Josh's picks are the only ones I genuinely trust. The formula speaks for itself, and the results have made me a believer. When it comes to sports picks, I'm sticking with what works." },
   { name: "Deon", text: "I made back the cost of my entire annual subscription on my very first day betting with Josh. That alone told me I made the right decision. I couldn't be happier with the value." },
-  { name: "Colby", detail: "$20 → $5,000 on a 7-leg parlay", text: "One of my biggest wins came from a 7-leg parlay. I put down just $20 and walked away with $5,000. Absolutely unreal!", note: "Colby's result, not typical. Most long parlays lose." },
+  { name: "Colby", detail: "$20 → $5,000 on a 7-leg parlay", text: "One of my biggest wins came from a 7-leg parlay. I put down just $20 and walked away with $5,000. Absolutely unreal!", note: "Colby's result. Results vary, and long parlays usually miss, so keep stakes small." },
 ]
 
 export const money = (n: number) =>

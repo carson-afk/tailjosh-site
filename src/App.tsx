@@ -4,9 +4,10 @@ import { Marquee } from "@/components/ui/marquee"
 import { ShimmerButton } from "@/components/ui/shimmer-button"
 import { BlurFade } from "@/components/ui/blur-fade"
 import { BorderBeam } from "@/components/ui/border-beam"
+import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
 import { C, attribution, track } from "@/lib/track"
-import { badge, hits, money, quotes } from "@/data"
+import { badge, bestMultiple, hits, money, quotes } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
 const goFree = () => document.getElementById("free")?.scrollIntoView({ behavior: "smooth", block: "start" })
@@ -32,15 +33,20 @@ export default function App() {
 /* ---------------- top ticker ---------------- */
 function Ticker() {
   return (
-    <div className="border-b border-white/5 bg-black text-[13px]">
-      <Marquee className="py-1.5 [--duration:45s] [--gap:2rem]" pauseOnHover>
-        {hits.map((h) => (
-          <span key={h.matchup} className="flex items-center gap-2 whitespace-nowrap text-white/70">
-            <span className="rounded bg-gold/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-gold">HIT</span>
-            {h.matchup} · {money(h.stake)} → <b className="text-white">{money(h.payout)}</b>
-          </span>
-        ))}
-      </Marquee>
+    <div className="relative flex items-center border-b border-white/5 bg-black text-[13px]">
+      <div className="z-10 flex flex-none items-center gap-1.5 bg-black py-1.5 pl-4 pr-3 text-[10px] font-bold tracking-wider text-white">
+        <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-gold" /></span>
+        RECENT WINS
+      </div>
+      <div className="relative min-w-0 flex-1 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
+        <Marquee className="p-0 py-1.5 [--duration:38s] [--gap:2rem]" pauseOnHover>
+          {hits.map((h) => (
+            <span key={h.matchup} className="flex items-center gap-2 whitespace-nowrap text-white/70">
+              {h.matchup} · {money(h.stake)} → <b className="text-gold">{money(h.payout)}</b>
+            </span>
+          ))}
+        </Marquee>
+      </div>
     </div>
   )
 }
@@ -63,7 +69,6 @@ function Nav() {
 
 /* ---------------- hero ---------------- */
 function Hero() {
-  const best = hits[0]
   return (
     <section className="grain relative px-5 pb-14 pt-10 sm:pt-16">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
@@ -94,7 +99,7 @@ function Hero() {
           <BlurFade delay={0.35}>
             <div className="mt-7 grid grid-cols-3 gap-2 sm:max-w-lg">
               <MiniStat big="0.1%" label="Global rank" />
-              <MiniStat big={(best.payout / best.stake).toFixed(1) + "x"} label="Best hit" />
+              <MiniStat big={<><NumberTicker value={bestMultiple} decimalPlaces={1} delay={0.5} className="text-white" />x</>} label="Recent hit" />
               <MiniStat big="Daily" label={pickTime} />
             </div>
           </BlurFade>
@@ -124,7 +129,7 @@ function Hero() {
   )
 }
 
-function MiniStat({ big, label }: { big: string; label: string }) {
+function MiniStat({ big, label }: { big: ReactNode; label: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
       <div className="text-2xl font-semibold tracking-tight sm:text-[28px]">{big}</div>
@@ -192,32 +197,17 @@ function Hits() {
   return (
     <section className="border-y border-white/5 bg-panel px-5 py-16">
       <div className="mx-auto max-w-6xl">
-        <SectionHead kicker="Receipts" title="Real slips from my account" sub="Screenshots straight from my Polymarket history. Tap one to see the full slip." />
-        <div className="-mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
-          {hits.map((h, i) => (
-            <BlurFade key={h.img} delay={0.05 * i} inView className="w-[82%] flex-none snap-center sm:w-auto">
-              <button onClick={() => setOpen(h.img)} className="group block w-full overflow-hidden rounded-2xl border border-white/10 bg-panel2 text-left transition hover:border-gold/40">
-                <div className="relative h-52 overflow-hidden">
-                  <img src={h.img} alt={`${h.matchup} ${h.bet} slip`} loading="lazy" className="w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-panel2 to-transparent" />
-                </div>
-                <div className="flex items-end justify-between gap-3 p-4">
-                  <div>
-                    <div className="text-xs text-white/45">{h.bet} · {h.when}</div>
-                    <div className="mt-0.5 font-semibold">{h.matchup}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xs text-white/45">{money(Math.round(h.stake))} →</div>
-                    <div className="text-2xl font-semibold tracking-tight text-gold-grad">{money(Math.round(h.payout))}</div>
-                  </div>
-                </div>
-              </button>
-            </BlurFade>
-          ))}
-        </div>
-        <p className="mt-3 text-center text-xs text-white/35 sm:hidden">Swipe for more →</p>
+        <SectionHead kicker="Receipts" title="Some recent wins" sub="Real slips, straight from my Polymarket and sportsbook history." />
+      </div>
+      <div className="mt-8 space-y-3 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+        <Marquee pauseOnHover className="p-0 [--duration:70s] [--gap:.75rem]">
+          {hits.map((h) => <SlipCard key={h.img} h={h} onOpen={setOpen} />)}
+        </Marquee>
+      </div>
+      <div className="mx-auto max-w-6xl">
+        <p className="mt-3 text-center text-xs text-white/35">Tap any slip to see it full size.</p>
         <p className="mx-auto mt-6 max-w-xl text-center text-xs text-white/40">
-          These are my biggest hits, not every bet. I lose too, like everyone. Amounts are real stakes and payouts from my own account.
+          Some recent wins, not every bet. I lose too, but I'm profitable over time, and the Global Top 0.1% rank on Polymarket backs that up. Long parlays usually miss, so we keep the risk small and have fun with those. Real stakes and payouts from my own account.
         </p>
       </div>
       <AnimatePresence>
@@ -228,6 +218,27 @@ function Hits() {
         )}
       </AnimatePresence>
     </section>
+  )
+}
+
+function SlipCard({ h, onOpen }: { h: (typeof hits)[number]; onOpen: (s: string) => void }) {
+  return (
+    <button onClick={() => onOpen(h.img)} className="group block w-[285px] flex-none overflow-hidden rounded-2xl border border-white/10 bg-panel2 text-left transition hover:border-gold/40 sm:w-[300px]">
+      <div className="relative h-44 overflow-hidden bg-black/40">
+        <img src={h.img} alt={`${h.matchup} ${h.bet} slip`} loading="lazy" className="w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
+        <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-panel2 to-transparent" />
+      </div>
+      <div className="flex items-end justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <div className="truncate text-xs text-white/45">{h.bet} · {h.when}</div>
+          <div className="mt-0.5 truncate font-semibold">{h.matchup}</div>
+        </div>
+        <div className="flex-none text-right">
+          <div className="text-xs text-white/45">{money(Math.round(h.stake))} →</div>
+          <div className="text-2xl font-semibold tracking-tight text-gold-grad">{money(Math.round(h.payout))}</div>
+        </div>
+      </div>
+    </button>
   )
 }
 
@@ -451,9 +462,9 @@ function Faq() {
   const qa = [
     ["What do I actually get?", "A text and an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
-    ["Do you lose?", "Yes. Everybody does. I'll never tell you a pick is a lock. I send what I'm betting, and I size it so one loss doesn't matter."],
+    ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Reply STOP to any text to stop messages, and cancel billing from the link in your receipt email or by emailing support. No hoops."],
-    ["Do you guarantee wins?", "No, and run from anyone who does. Picks are my opinion, for entertainment and information. Only bet what you can afford to lose."],
+    ["Do you guarantee wins?", "No one honest can. You get the plays I'm betting myself, sized with discipline. Picks are my opinion, for entertainment and information. Only bet what you can afford to lose."],
     ["Which sportsbook should I use?", "Whatever is legal where you live. Tail Josh isn't a sportsbook and doesn't take bets."],
   ]
   const [open, setOpen] = useState<number | null>(0)

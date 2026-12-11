@@ -60,11 +60,11 @@ export function Marquee({
           <div
             key={i}
             className={cn(
-              "flex shrink-0 justify-around gap-(--gap) motion-reduce:animate-none",
+              "flex shrink-0 justify-around gap-(--gap)",
               {
                 "animate-marquee flex-row": !vertical,
                 "animate-marquee-vertical flex-col": vertical,
-                "group-hover:[animation-play-state:paused]": pauseOnHover,
+                "[@media(hover:hover)]:group-hover:[animation-play-state:paused]": pauseOnHover,
                 "[animation-direction:reverse]": reverse,
               }
             )}
