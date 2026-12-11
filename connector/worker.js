@@ -93,9 +93,10 @@ async function lead(req, env, cors, ctx) {
 // Sends the same Lead the browser pixel sends, with the same event_id, so Meta counts it once
 // (browser + server are de-duplicated) but still sees signups from browsers that block the pixel.
 // Needs secret META_CAPI_TOKEN (Events Manager > dataset > Settings > Generate access token)
-// and var META_PIXEL_ID. Optional: META_TEST_EVENT_CODE (shows events in Test events tab).
+// (META_PIXEL_ID var optional; defaults to the tailjosh.com Pixel). Optional: META_TEST_EVENT_CODE (shows events in Test events tab).
 async function metaCapiLead(env, req, f, c) {
-  if (!env.META_CAPI_TOKEN || !env.META_PIXEL_ID) return;
+  const pixel = env.META_PIXEL_ID || "1617925226753135"; // tailjosh.com Pixel
+  if (!env.META_CAPI_TOKEN) return;
   const user_data = {
     em: [await sha256(c.email)],
     external_id: [await sha256(c.email)],
@@ -118,7 +119,7 @@ async function metaCapiLead(env, req, f, c) {
   const body = { data: [event], access_token: env.META_CAPI_TOKEN };
   if (env.META_TEST_EVENT_CODE) body.test_event_code = env.META_TEST_EVENT_CODE;
   const v = env.META_API_VERSION || "v26.0";
-  const r = await fetch(`https://graph.facebook.com/${v}/${env.META_PIXEL_ID}/events`, {
+  const r = await fetch(`https://graph.facebook.com/${v}/${pixel}/events`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(`capi ${r.status} ${await r.text()}`);
