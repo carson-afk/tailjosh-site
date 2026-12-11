@@ -30,6 +30,7 @@
   @keyframes float { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(-2deg); } }
 }
 
+@keyframes shine { 0% { left: -33%; } 60%,100% { left: 110%; } }
 html { scroll-behavior: smooth; background: var(--color-ink); }
 body { background: var(--color-ink); color: #f4f4f5; -webkit-font-smoothing: antialiased; }
 .text-gold-grad { background: linear-gradient(100deg, #ffe08a 0%, #ffc24a 40%, #ff7a2f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
