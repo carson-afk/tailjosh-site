@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Marquee } from "@/components/ui/marquee"
-import { NumberTicker } from "@/components/ui/number-ticker"
 import { ShimmerButton } from "@/components/ui/shimmer-button"
 import { BlurFade } from "@/components/ui/blur-fade"
 import { BorderBeam } from "@/components/ui/border-beam"
 import { cn } from "@/lib/utils"
 import { C, attribution, track } from "@/lib/track"
-import { hits, money, stats } from "@/data"
+import { badge, hits, money, quotes } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
 const goFree = () => document.getElementById("free")?.scrollIntoView({ behavior: "smooth", block: "start" })
@@ -19,10 +18,10 @@ export default function App() {
       <Nav />
       <Hero />
       <Hits />
+      <Testimonials />
       <FreePlay />
       <HowItWorks />
       <Plans />
-      <Testimonials />
       <Faq />
       <Footer />
       <StickyCta />
@@ -51,8 +50,8 @@ function Nav() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-ink/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
-        <a href="#" className="font-display text-2xl tracking-wide">
-          TAIL<span className="text-gold-grad">JOSH</span>
+        <a href="#" className="text-xl font-bold tracking-tight">
+          Tail<span className="text-gold-grad">Josh</span>
         </a>
         <button onClick={goFree} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-black active:scale-95">
           Free play
@@ -64,42 +63,39 @@ function Nav() {
 
 /* ---------------- hero ---------------- */
 function Hero() {
+  const best = hits[0]
   return (
     <section className="grain relative px-5 pb-14 pt-10 sm:pt-16">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.22),transparent)]" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
           <BlurFade delay={0.05}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[.14em] text-gold">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-70" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80">
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-[#2f5cff]">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="white" strokeWidth="2.6"><path d="M4 5l16 4-16 4 16 4-16 4" /></svg>
               </span>
-              Top 1% on Polymarket
+              Polymarket <b className="font-semibold text-white">{badge}</b>
             </span>
           </BlurFade>
           <BlurFade delay={0.15}>
-            <h1 className="mt-5 font-display text-[54px] uppercase leading-[.95] tracking-tight sm:text-7xl lg:text-[86px]">
-              I don't sell locks.
+            <h1 className="mt-6 text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
+              The plays I bet,
               <br />
-              <span className="text-gold-grad">I post receipts.</span>
+              <span className="text-gold-grad">texted to you daily.</span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.25}>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/70">
-              Real money on a real, public Polymarket account. My play hits your phone every day at{" "}
-              <b className="text-white">{pickTime}</b>. Tail it or don't.
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/65">
+              I'm ranked in the global top 0.1% on Polymarket. Every day at <b className="font-semibold text-white">{pickTime}</b> I send the
+              play I'm putting my own money on. No Discord, no fluff.
             </p>
           </BlurFade>
 
           <BlurFade delay={0.35}>
             <div className="mt-7 grid grid-cols-3 gap-2 sm:max-w-lg">
-              <Stat label="Profit" prefix="+$" value={stats.profit} />
-              <Stat label="Wagered" prefix="$" value={stats.volume} />
-              <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
-                <div className="font-display text-2xl sm:text-3xl">{stats.since.split(" ")[0].slice(0, 3)} '26</div>
-                <div className="mt-0.5 text-[11px] uppercase tracking-wider text-white/50">Tracked since</div>
-              </div>
+              <MiniStat big="0.1%" label="Global rank" />
+              <MiniStat big={(best.payout / best.stake).toFixed(1) + "x"} label="Best hit" />
+              <MiniStat big="Daily" label={pickTime} />
             </div>
           </BlurFade>
 
@@ -109,19 +105,14 @@ function Hero() {
                 onClick={goFree}
                 background="linear-gradient(100deg,#ffc24a,#ff7a2f)"
                 shimmerColor="#fff6d8"
-                className="h-14 w-full px-8 text-base font-extrabold text-black sm:w-auto"
+                className="h-14 w-full px-8 text-base font-semibold text-black sm:w-auto"
               >
                 Get this week's free play
               </ShimmerButton>
-              <a href="#plans" className="flex h-14 items-center justify-center rounded-full border border-white/15 px-7 font-bold text-white/90 transition hover:bg-white/5">
+              <a href="#plans" className="flex h-14 items-center justify-center rounded-full border border-white/15 px-7 font-semibold text-white/90 transition hover:bg-white/5">
                 Start 3-day free trial
               </a>
             </div>
-            {C.recordUrl && (
-              <a href={C.recordUrl} target="_blank" rel="noopener" className="mt-4 inline-block text-sm text-white/50 underline-offset-4 hover:text-white hover:underline">
-                Verify every bet on Polymarket →
-              </a>
-            )}
           </BlurFade>
         </div>
 
@@ -133,14 +124,11 @@ function Hero() {
   )
 }
 
-function Stat({ label, value, prefix }: { label: string; value: number; prefix: string }) {
+function MiniStat({ big, label }: { big: string; label: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
-      <div className="font-display text-2xl tabular-nums sm:text-3xl">
-        {prefix}
-        <NumberTicker value={value} className="text-white" />
-      </div>
-      <div className="mt-0.5 text-[11px] uppercase tracking-wider text-white/50">{label}</div>
+      <div className="text-2xl font-semibold tracking-tight sm:text-[28px]">{big}</div>
+      <div className="mt-0.5 text-xs text-white/50">{label}</div>
     </div>
   )
 }
@@ -148,7 +136,7 @@ function Stat({ label, value, prefix }: { label: string; value: number; prefix: 
 /* phone mock with incoming texts */
 function Phone() {
   const msgs = [
-    { t: "🔔 TAIL JOSH · Today's play", s: true },
+    { t: "Tail Josh · Today's play", s: true },
     { t: "Eagles -3.5 (-110)\n2 units\nPosted 1:00 PM ET" },
     { t: "Line's good to -4. No chasing." },
     { t: "Reply STOP to opt out" , small: true},
@@ -200,61 +188,45 @@ function Phone() {
 
 /* ---------------- receipts ---------------- */
 function Hits() {
-  const receipts = C.receipts || []
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <section className="border-y border-white/5 bg-panel px-5 py-16">
       <div className="mx-auto max-w-6xl">
-        <SectionHead kicker="Receipts" title="Real stakes. Real payouts." sub="Straight from my Polymarket history. Stake on the left, what came back on the right." />
-        <div className="-mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        <SectionHead kicker="Receipts" title="Real slips from my account" sub="Screenshots straight from my Polymarket history. Tap one to see the full slip." />
+        <div className="-mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
           {hits.map((h, i) => (
-            <BlurFade key={h.matchup} delay={0.05 * i} inView className="w-[78%] flex-none snap-center sm:w-auto">
-              <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-panel2 to-panel p-4 transition hover:border-gold/40">
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-white/45">
-                  <span>{h.bet}</span>
-                  <span>{h.when}</span>
+            <BlurFade key={h.img} delay={0.05 * i} inView className="w-[82%] flex-none snap-center sm:w-auto">
+              <button onClick={() => setOpen(h.img)} className="group block w-full overflow-hidden rounded-2xl border border-white/10 bg-panel2 text-left transition hover:border-gold/40">
+                <div className="relative h-52 overflow-hidden">
+                  <img src={h.img} alt={`${h.matchup} ${h.bet} slip`} loading="lazy" className="w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
+                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-panel2 to-transparent" />
                 </div>
-                <div className="mt-2 font-semibold leading-tight">{h.matchup}</div>
-                <div className="mt-4 flex items-end justify-between">
+                <div className="flex items-end justify-between gap-3 p-4">
                   <div>
-                    <div className="text-[11px] text-white/45">Stake</div>
-                    <div className="font-semibold text-white/80">{money(h.stake)}</div>
+                    <div className="text-xs text-white/45">{h.bet} · {h.when}</div>
+                    <div className="mt-0.5 font-semibold">{h.matchup}</div>
                   </div>
-                  <svg className="mb-1 h-4 w-8 text-white/25" viewBox="0 0 32 16" fill="none"><path d="M0 8h28m0 0-6-6m6 6-6 6" stroke="currentColor" strokeWidth="2" /></svg>
                   <div className="text-right">
-                    <div className="text-[11px] text-white/45">{h.cashed ? "Cashed out" : "Paid"}</div>
-                    <div className="font-display text-3xl text-gold-grad">{money(Math.round(h.payout))}</div>
+                    <div className="text-xs text-white/45">{money(Math.round(h.stake))} →</div>
+                    <div className="text-2xl font-semibold tracking-tight text-gold-grad">{money(Math.round(h.payout))}</div>
                   </div>
                 </div>
-                <div className="absolute right-3 top-9 rotate-12 rounded border-2 border-gold/50 px-1.5 text-[10px] font-black tracking-widest text-gold/70">
-                  {(h.payout / h.stake).toFixed(1)}x
-                </div>
-              </div>
+              </button>
             </BlurFade>
           ))}
         </div>
-
         <p className="mt-3 text-center text-xs text-white/35 sm:hidden">Swipe for more →</p>
-        {receipts.length > 0 && (
-          <Marquee className="mt-8 [--duration:50s]" pauseOnHover>
-            {receipts.map((r) => (
-              <figure key={r.src} className="w-56 overflow-hidden rounded-2xl border border-white/10 bg-panel2">
-                <img src={r.src} alt={r.caption || "Winning slip"} loading="lazy" className="block w-full" />
-                {r.caption && <figcaption className="px-3 py-2 text-xs text-white/60">{r.caption}</figcaption>}
-              </figure>
-            ))}
-          </Marquee>
-        )}
-
-        <p className="mt-6 text-center text-xs text-white/40">
-          I lose too. Everybody does. The difference is my account is public, so you can check the whole thing.
-          {C.recordUrl && (
-            <>
-              {" "}
-              <a href={C.recordUrl} target="_blank" rel="noopener" className="text-white/70 underline underline-offset-4">See it on Polymarket</a>
-            </>
-          )}
+        <p className="mx-auto mt-6 max-w-xl text-center text-xs text-white/40">
+          These are my biggest hits, not every bet. I lose too, like everyone. Amounts are real stakes and payouts from my own account.
         </p>
       </div>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(null)} className="fixed inset-0 z-[60] grid place-items-center bg-black/80 p-6 backdrop-blur-sm">
+            <motion.img initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} src={open} alt="Slip" className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl" />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   )
 }
@@ -274,7 +246,7 @@ function HowItWorks() {
           {steps.map((s, i) => (
             <BlurFade key={s.n} delay={0.08 * i} inView>
               <div className="h-full rounded-2xl border border-white/10 bg-white/[.02] p-5">
-                <div className="font-display text-4xl text-white/15">{s.n}</div>
+                <div className="text-3xl font-semibold text-white/15">{s.n}</div>
                 <div className="mt-2 text-lg font-bold">{s.t}</div>
                 <p className="mt-1 text-white/60">{s.d}</p>
               </div>
@@ -324,7 +296,7 @@ function Plans() {
               }
               items={["15+ plays a week, at least 1 a day", "Extra plays on big slates like Sundays", "By text and email", "Weekly free play included"]}
               cta={
-                <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-extrabold text-black active:scale-[.98]">
+                <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
                 </a>
               }
@@ -346,7 +318,7 @@ function PlanCard(p: { name: string; price: string; per: string; items: string[]
       {p.toggle}
       <div className="mt-4 flex items-baseline gap-1">
         <AnimatePresence mode="popLayout">
-          <motion.span key={p.price} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} className="font-display text-6xl">
+          <motion.span key={p.price} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} className="text-5xl font-semibold tracking-tight">
             {p.price}
           </motion.span>
         </AnimatePresence>
@@ -366,26 +338,28 @@ function PlanCard(p: { name: string; price: string; per: string; items: string[]
   )
 }
 
-/* ---------------- testimonials (real only, from config) ---------------- */
+/* ---------------- testimonials (real customers, with permission) ---------------- */
 function Testimonials() {
-  const t = C.testimonials || []
-  if (!t.length) return null
   return (
     <section className="px-5 py-16">
       <div className="mx-auto max-w-6xl">
-        <SectionHead kicker="People who tail" title="Don't take my word for it" />
-        <div className="mt-8 grid gap-3 md:grid-cols-3">
-          {t.map((q, i) => (
-            <BlurFade key={q.name} delay={0.06 * i} inView>
-              <div className="h-full rounded-2xl border border-white/10 bg-white/[.02] p-5">
-                {q.video && <video src={q.video} controls playsInline preload="metadata" className="mb-4 w-full rounded-xl" />}
-                {q.text && <p className="text-[17px] leading-relaxed">“{q.text}”</p>}
-                <div className="mt-4 font-bold">{q.name}</div>
-                {q.detail && <div className="text-sm text-white/45">{q.detail}</div>}
-              </div>
+        <SectionHead kicker="From people who tail" title="Don't take my word for it" />
+        <div className="mt-8 grid gap-3 md:grid-cols-2">
+          {quotes.map((q, i) => (
+            <BlurFade key={i} delay={0.06 * i} inView>
+              <figure className="h-full rounded-2xl border border-white/10 bg-white/[.02] p-6">
+                {q.detail && <div className="mb-3 inline-block rounded-full bg-gold/10 px-3 py-1 text-sm font-semibold text-gold">{q.detail}</div>}
+                <blockquote className="text-[17px] leading-relaxed text-white/85">“{q.text}”</blockquote>
+                <figcaption className="mt-4 flex items-center gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-gold to-ember font-semibold text-black">{q.name[0]}</span>
+                  <span className="font-semibold">{q.name}</span>
+                </figcaption>
+                {q.note && <p className="mt-3 text-xs text-white/40">{q.note}</p>}
+              </figure>
             </BlurFade>
           ))}
         </div>
+        <p className="mt-5 text-center text-xs text-white/35">Real customers who bought picks from Josh before launch, in their own words. Individual results vary.</p>
       </div>
     </section>
   )
@@ -434,8 +408,8 @@ function FreePlay() {
         <AnimatePresence mode="wait">
           {!done ? (
             <motion.div key="form" exit={{ opacity: 0, y: -10 }}>
-              <div className="text-xs font-bold uppercase tracking-[.16em] text-gold">Free every week</div>
-              <h2 className="mt-2 font-display text-4xl uppercase leading-none sm:text-5xl">Get this week's free play</h2>
+              <div className="text-sm font-medium text-gold">Free every week</div>
+              <h2 className="mt-2 text-3xl font-semibold leading-tight tracking-[-0.02em] sm:text-[44px]">Get this week's free play</h2>
               <p className="mt-3 text-white/60">See one before you pay for one. No card needed.</p>
               <form onSubmit={submit} noValidate className="mt-6 space-y-4">
                 <label className="block text-sm font-semibold">First name<input name="first_name" autoComplete="given-name" className={input} /></label>
@@ -448,7 +422,7 @@ function FreePlay() {
                 <label className="flex items-center gap-3 text-sm text-white/70">
                   <input type="checkbox" name="age_21" value="yes" className="h-5 w-5 accent-[#ffc24a]" /> I'm 21 or older.
                 </label>
-                <ShimmerButton type="submit" disabled={busy} background="linear-gradient(100deg,#ffc24a,#ff7a2f)" shimmerColor="#fff6d8" className="h-14 w-full text-base font-extrabold text-black">
+                <ShimmerButton type="submit" disabled={busy} background="linear-gradient(100deg,#ffc24a,#ff7a2f)" shimmerColor="#fff6d8" className="h-14 w-full text-base font-semibold text-black">
                   {busy ? "Sending…" : "Send me the free play"}
                 </ShimmerButton>
                 <AnimatePresence>{err && <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="text-sm text-loss">{err}</motion.p>}</AnimatePresence>
@@ -457,7 +431,7 @@ function FreePlay() {
           ) : (
             <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="py-6 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-r from-gold to-ember text-3xl text-black">✓</div>
-              <h3 className="mt-5 font-display text-4xl uppercase">You're in</h3>
+              <h3 className="mt-5 text-3xl font-semibold">You're in</h3>
               <p className="mt-2 text-white/60">Watch your inbox{smsOk ? " and texts" : ""}. The free play drops this week.</p>
               <a href="#plans" className="mt-6 inline-flex rounded-full bg-white px-6 py-3 font-bold text-black">Want one every day? Try 3 days free</a>
             </motion.div>
@@ -475,7 +449,7 @@ function Faq() {
   const qa = [
     ["What do I actually get?", "A text and an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
-    ["Do you lose?", "Yes. Everybody does. My Polymarket account is public, so the losses are right there next to the wins."],
+    ["Do you lose?", "Yes. Everybody does. I'll never tell you a pick is a lock. I send what I'm betting, and I size it so one loss doesn't matter."],
     ["How do I cancel?", "Reply STOP to any text to stop messages, and cancel billing from the link in your receipt email or by emailing support. No hoops."],
     ["Do you guarantee wins?", "No, and run from anyone who does. Picks are my opinion, for entertainment and information. Only bet what you can afford to lose."],
     ["Which sportsbook should I use?", "Whatever is legal where you live. Tail Josh isn't a sportsbook and doesn't take bets."],
@@ -512,9 +486,9 @@ function Footer() {
   return (
     <footer className="border-t border-white/5 px-5 pb-32 pt-10 text-[13px] text-white/45">
       <div className="mx-auto max-w-6xl space-y-3">
-        <div className="font-display text-xl tracking-wide text-white">TAIL<span className="text-gold-grad">JOSH</span></div>
+        <div className="text-lg font-bold tracking-tight text-white">Tail<span className="text-gold-grad">Josh</span></div>
         <p><b className="text-white/70">21+ only.</b> If you or someone you know has a gambling problem, call <a href="tel:18004262537" className="underline">1-800-GAMBLER</a>.</p>
-        <p>Tail Josh provides sports opinions for entertainment and informational purposes only. It is not a sportsbook, does not accept wagers, and is not affiliated with any sportsbook, league, or Polymarket. Results shown are from Josh's personal account; no outcome is guaranteed and past results do not guarantee future results.</p>
+        <p>Tail Josh provides sports opinions for entertainment and informational purposes only. It is not a sportsbook, does not accept wagers, and is not affiliated with any sportsbook, league, or Polymarket. Results shown are from Josh's personal account and are not typical; no outcome is guaranteed and past results do not guarantee future results.</p>
         <p className="flex flex-wrap gap-x-4 gap-y-1"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/sms-terms.html">SMS Terms</a><span>© {new Date().getFullYear()} Tail Josh</span></p>
       </div>
     </footer>
@@ -538,7 +512,7 @@ function StickyCta() {
       {show && (
         <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-ink/90 px-4 pt-3 backdrop-blur-xl md:hidden" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
-          <button onClick={goFree} className="w-full rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-extrabold text-black">Get this week's free play</button>
+          <button onClick={goFree} className="w-full rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black">Get this week's free play</button>
         </motion.div>
       )}
     </AnimatePresence>
@@ -549,8 +523,8 @@ function SectionHead({ kicker, title, sub }: { kicker: string; title: string; su
   return (
     <BlurFade inView>
       <div className="text-center">
-        <div className="text-xs font-bold uppercase tracking-[.18em] text-gold">{kicker}</div>
-        <h2 className="mt-2 font-display text-4xl uppercase leading-none sm:text-5xl">{title}</h2>
+        <div className="text-sm font-medium text-gold">{kicker}</div>
+        <h2 className="mt-2 text-3xl font-semibold leading-tight tracking-[-0.02em] sm:text-[44px]">{title}</h2>
         {sub && <p className="mx-auto mt-3 max-w-xl text-white/55">{sub}</p>}
       </div>
     </BlurFade>

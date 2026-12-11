@@ -1,10 +1,9 @@
 @import "tailwindcss";
-@import "@fontsource-variable/onest";
-@import "@fontsource/anton";
+@import "@fontsource-variable/mona-sans";
 
 @theme {
-  --font-sans: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Anton", "Impact", sans-serif;
+  --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --color-ink: #07080b;
   --color-panel: #0f1117;
   --color-panel2: #151823;
