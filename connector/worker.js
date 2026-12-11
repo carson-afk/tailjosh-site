@@ -10,14 +10,13 @@
 //   tj_plan   = free | daily | premium
 //   tj_status = lead | trial | active | past_due | canceled
 // plus tj_billing = monthly | annual (premium only).
-// These are written to beehiiv (email) and Subtext (SMS), so segments update
+// These are written to SendX (email) and Subtext (SMS), so segments update
 // on their own whenever someone signs up, starts a trial, pays, or cancels.
 //
 // Settings (Cloudflare > Worker > Settings > Variables):
-//   BEEHIIV_API_KEY*, BEEHIIV_PUB_ID, WHOP_API_KEY*, WHOP_WEBHOOK_SECRET*,
+//   WHOP_API_KEY*, WHOP_WEBHOOK_SECRET*,
 //   WHOP_DAILY_PRODUCT_ID, WHOP_PREMIUM_PRODUCT_ID, ADMIN_KEY*,
-//   AUTOMATIONS (JSON, e.g. {"lead":"aut_x","trial":"aut_y","canceled":"aut_z"}),
-//   SENDX_API_KEY* (backup email platform; leave unset to skip SendX),
+//   SENDX_API_KEY* (email platform; SendX workflows start from segments/tags),
 //   SUBTEXT_API_KEY*, SUBTEXT_API_BASE (once Subtext gives API access)
 //   (* = add as an encrypted secret)
 // KV namespace binding: CONTACTS
@@ -143,7 +142,7 @@ async function whop(req, env) {
   };
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
-  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (AUTOMATIONS key "trial_ending").
+  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
   return json({ ok: true, plan, status });
@@ -174,46 +173,11 @@ async function verifyWhop(req, body, secret) {
 
 // ---------------- Sync to email + SMS ----------------
 async function syncAll(env, c, enrollFor) {
-  const results = await Promise.allSettled([syncBeehiiv(env, c, enrollFor), syncSendx(env, c, enrollFor), syncSms(env, c)]);
+  const results = await Promise.allSettled([syncSendx(env, c, enrollFor), syncSms(env, c)]);
   results.forEach((r) => r.status === "rejected" && console.error("sync failed", r.reason));
 }
 
-async function syncBeehiiv(env, c, enrollFor) {
-  if (!env.BEEHIIV_API_KEY || !env.BEEHIIV_PUB_ID) return;
-  const base = `https://api.beehiiv.com/v2/publications/${env.BEEHIIV_PUB_ID}`;
-  const h = { Authorization: `Bearer ${env.BEEHIIV_API_KEY}`, "Content-Type": "application/json" };
-  const custom_fields = [
-    { name: "First Name", value: c.first_name || "" },
-    { name: "tj_plan", value: c.plan },
-    { name: "tj_status", value: c.status },
-    { name: "tj_billing", value: c.billing || "" },
-    { name: "phone", value: c.phone || "" },
-  ];
-  const r = await fetch(`${base}/subscriptions`, {
-    method: "POST", headers: h,
-    body: JSON.stringify({
-      email: c.email, reactivate_existing: false, send_welcome_email: false,
-      utm_source: c.utm_source || "tailjosh.com", utm_medium: c.utm_medium || "", utm_campaign: c.utm_campaign || "",
-      referring_site: c.page || "", custom_fields,
-    }),
-  });
-  if (!r.ok) throw new Error(`beehiiv create ${r.status} ${await r.text()}`);
-  const sub = (await r.json()).data || {};
-  // Create doesn't always overwrite fields on an existing subscriber, so update explicitly.
-  if (sub.id) {
-    const u = await fetch(`${base}/subscriptions/${sub.id}`, { method: "PUT", headers: h, body: JSON.stringify({ custom_fields }) });
-    if (!u.ok) console.error("beehiiv update", u.status, await u.text());
-  }
-  // Drop them into the matching automation (welcome, trial onboarding, win-back...).
-  const autos = safeJson(env.AUTOMATIONS) || {};
-  const key = enrollFor && (autos[`${c.plan}_${enrollFor}`] ? `${c.plan}_${enrollFor}` : enrollFor);
-  if (key && autos[key]) {
-    const a = await fetch(`${base}/automations/${autos[key]}/journeys`, { method: "POST", headers: h, body: JSON.stringify({ email: c.email }) });
-    if (!a.ok) console.error("beehiiv automation", a.status, await a.text());
-  }
-}
-
-// SendX (backup email platform). "Identify" is an upsert by email; custom fields are matched by name.
+// SendX (email platform). "Identify" is an upsert by email; custom fields are matched by name.
 // Segments in SendX filter on tj_plan / tj_status. A one-off tag (tj-lead, tj-trial, tj-canceled...)
 // is added on each status change so SendX automations can start on "tag added".
 async function syncSendx(env, c, enrollFor) {
@@ -243,7 +207,7 @@ async function resync(url, env) {
     for (const k of page.keys) {
       const c = await env.CONTACTS.get(k.name, "json");
       if (!c) continue;
-      const res = await Promise.allSettled([syncBeehiiv(env, c, null), syncSendx(env, c, null), syncSms(env, c)]);
+      const res = await Promise.allSettled([syncSendx(env, c, null), syncSms(env, c)]);
       res.some((x) => x.status === "rejected") ? failed++ : ok++;
     }
     cursor = page.list_complete ? null : page.cursor;
