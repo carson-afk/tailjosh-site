@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tail Josh | Daily picks by text. Every pick posted, losses too.</title>
+<meta name="description" content="One pick a day texted to your phone. Every pick is timestamped and posted publicly, wins and losses. Free play every week. 3-day free trial.">
+<meta property="og:title" content="Tail Josh">
+<meta property="og:description" content="Daily picks by text. Every pick posted, losses too. Grab this week's free play.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tailjosh.com/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a href="#" class="logo">TAIL<span>JOSH</span></a>
+    <a href="#free" class="btn btn-sm">Free play</a>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow"><span class="dot"></span> Polymarket top 1% worldwide</p>
+        <h1>Tired of cappers who delete their losses?</h1>
+        <p class="lead">One pick a day, texted to your phone at <b class="js-picktime">1:00 PM ET</b>. Every pick is timestamped and posted publicly, wins <em>and</em> losses. Tail it or don't.</p>
+        <div class="cta-row">
+          <a href="#free" class="btn">Get this week's free play</a>
+          <a href="#plans" class="btn btn-ghost">Start 3-day free trial</a>
+        </div>
+        <ul class="ticks">
+          <li>No Discord to dig through. It's a text.</li>
+          <li>No "lock of the century." Just the play and the units.</li>
+          <li>Cancel any time by replying STOP or from your account.</li>
+        </ul>
+      </div>
+
+      <!-- FREE PLAY FORM -->
+      <div class="card form-card" id="free">
+        <h2>This week's free play</h2>
+        <p class="muted">Drop your info and I'll send it over. No card needed.</p>
+        <form id="leadForm" novalidate>
+          <label>First name<input name="first_name" autocomplete="given-name" required></label>
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <label>Mobile number<input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555"></label>
+          <label class="consent">
+            <input type="checkbox" name="sms_consent" value="yes">
+            <span>Yes, text me picks and offers from Tail Josh at the number above, including by automated means. Up to 4 msgs/day. Msg &amp; data rates may apply. Reply STOP to cancel, HELP for help. Consent is not a condition of purchase. <a href="sms-terms.html">SMS Terms</a> · <a href="privacy.html">Privacy</a></span>
+          </label>
+          <label class="consent">
+            <input type="checkbox" name="age_21" value="yes" required>
+            <span>I'm 21 or older.</span>
+          </label>
+          <button class="btn btn-block" type="submit">Send me the free play</button>
+          <p class="form-msg" id="formMsg" role="status"></p>
+        </form>
+        <div class="thanks" id="thanks" hidden>
+          <h3>You're in.</h3>
+          <p>Watch your inbox<span class="js-if-phone"> and texts</span>. The free play drops this week.</p>
+          <p>Want one every day? Try it free for 3 days.</p>
+          <a href="#plans" class="btn btn-block">See plans</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROOF -->
+  <section class="proof">
+    <div class="wrap">
+      <div class="proof-strip">
+        <div class="stat"><b>Top 1%</b><span>Polymarket, worldwide</span></div>
+        <div class="stat"><b>100%</b><span>of picks posted, losses too</span></div>
+        <div class="stat"><b>Timestamped</b><span>before the game, every time</span></div>
+      </div>
+      <p class="center js-record" hidden><a class="link" target="_blank" rel="noopener">See the full public record →</a></p>
+    </div>
+  </section>
+
+  <section class="section js-receipts" hidden>
+    <div class="wrap">
+      <h2 class="h2">Receipts</h2>
+      <p class="muted center">Real slips. Real timestamps.</p>
+      <div class="receipts" id="receipts"></div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section">
+    <div class="wrap">
+      <h2 class="h2">How it works</h2>
+      <div class="steps">
+        <div class="step"><span>1</span><h3>Start free</h3><p>Grab the weekly free play, or start a 3-day free trial.</p></div>
+        <div class="step"><span>2</span><h3>Get the text</h3><p>The play hits your phone and inbox at <b class="js-picktime">1:00 PM ET</b>: game, line, units. That's it.</p></div>
+        <div class="step"><span>3</span><h3>Check the record</h3><p>Every pick goes on the public record before the game. You never have to take my word for it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANS -->
+  <section class="section alt" id="plans">
+    <div class="wrap">
+      <h2 class="h2">Pick your plan</h2>
+      <p class="muted center">Every plan starts with a 3-day free trial. Cancel before it ends and you pay nothing.</p>
+      <div class="plans">
+        <div class="card plan">
+          <h3>The Daily</h3>
+          <p class="price">$30<small>/month</small></p>
+          <ul>
+            <li>1 play every day at <span class="js-picktime">1:00 PM ET</span></li>
+            <li>By text and email</li>
+            <li>Weekly free play included</li>
+            <li>Cancel any time</li>
+          </ul>
+          <a class="btn btn-ghost btn-block js-checkout" data-plan="daily" href="#free">Start 3-day free trial</a>
+          <p class="fine">$30/month after your 3-day trial unless you cancel.</p>
+        </div>
+
+        <div class="card plan featured">
+          <p class="tag">Most plays</p>
+          <h3>Premium</h3>
+          <div class="toggle" role="tablist">
+            <button type="button" class="on" data-bill="monthly">Monthly</button>
+            <button type="button" data-bill="annual">Annual <em>save $100</em></button>
+          </div>
+          <p class="price js-bill-monthly">$49.99<small>/month</small></p>
+          <p class="price js-bill-annual" hidden>$499<small>/year</small></p>
+          <ul>
+            <li>15+ plays a week, minimum 1 a day</li>
+            <li>Extra plays on big slates like Sundays</li>
+            <li>By text and email</li>
+            <li>Weekly free play included</li>
+          </ul>
+          <a class="btn btn-block js-checkout js-bill-monthly" data-plan="premiumMonthly" href="#free">Start 3-day free trial</a>
+          <a class="btn btn-block js-checkout js-bill-annual" data-plan="premiumAnnual" href="#free" hidden>Start 3-day free trial</a>
+          <p class="fine js-bill-monthly">$49.99/month after your 3-day trial unless you cancel.</p>
+          <p class="fine js-bill-annual" hidden>$499/year after your 3-day trial unless you cancel.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS (only real ones, from config.js) -->
+  <section class="section js-testimonials" hidden>
+    <div class="wrap">
+      <h2 class="h2">From people who tail</h2>
+      <div class="quotes" id="quotes"></div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section">
+    <div class="wrap narrow">
+      <h2 class="h2">Questions</h2>
+      <details><summary>What do I actually get?</summary><p>A text and an email with the play: the game, the bet, the line I took, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days.</p></details>
+      <details><summary>How does the free trial work?</summary><p>You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. You can cancel any time.</p></details>
+      <details><summary>Do you lose?</summary><p>Yes. Everybody does. The difference is every one of my picks is posted before the game, so the losses are on the record right next to the wins.</p></details>
+      <details><summary>How do I cancel?</summary><p>Reply STOP to any text to stop messages, and cancel billing from the link in your receipt email or by emailing support. No hoops.</p></details>
+      <details><summary>Do you guarantee wins?</summary><p>No, and you should run from anyone who does. Picks are my opinion, for entertainment and information. Bet only what you can afford to lose.</p></details>
+      <details><summary>Which sportsbook should I use?</summary><p>Whatever is legal where you live. Tail Josh isn't a sportsbook and doesn't take bets.</p></details>
+    </div>
+  </section>
+
+  <section class="section final">
+    <div class="wrap center">
+      <h2 class="h2">See one before you pay for one.</h2>
+      <a href="#free" class="btn">Get this week's free play</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>21+ only.</b> If you or someone you know has a gambling problem, call <a href="tel:18004262537">1-800-GAMBLER</a>.</p>
+    <p>Tail Josh provides sports opinions for entertainment and informational purposes only. It is not a sportsbook, does not accept wagers, and is not affiliated with any sportsbook or league. No outcome is guaranteed, and past results do not guarantee future results.</p>
+    <p class="links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="sms-terms.html">SMS Terms</a> · © <span id="yr"></span> Tail Josh</p>
+  </div>
+</footer>
+
+<div class="sticky-cta"><a href="#free" class="btn btn-block">Get this week's free play</a></div>
+
+<script src="app.js"></script>
+</body>
+</html>
