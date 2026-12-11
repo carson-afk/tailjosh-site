@@ -8,6 +8,8 @@
 // 5) GET  /post                  -> Josh's "post a play" page (bookmark it on your phone)
 //    POST /post                  -> one play goes to the Whop chat (phone alert) AND a SendX email
 //                                   to the right segment: daily = Daily + Premium, premium = Premium only
+// 7) GET  /members              -> Josh's private list of every lead and member (admin key on the page)
+//    POST /members {key}          -> the data for that page, from KV
 // 6) POST /cfg                   -> admin-only: save a setting in KV (Whop chat webhook URLs, SendX ids)
 //
 // Every contact gets two fields that drive who receives what:
@@ -43,6 +45,8 @@ export default {
       if (url.pathname === "/post" && req.method === "GET") return new Response(POST_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       if (url.pathname === "/post" && req.method === "POST") return await postPlay(req, env);
       if (url.pathname === "/cfg" && req.method === "POST") return await setCfg(req, env);
+      if (url.pathname === "/members" && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      if (url.pathname === "/members" && req.method === "POST") return await members(req, env);
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
@@ -254,6 +258,30 @@ async function syncSendx(env, c, enrollFor) {
   const uniq = [...new Set(tags)];
   if (!uniq.length) return identify([]);
   for (const t of uniq) await identify([t]);
+}
+
+// POST /members {key}: every saved contact for Josh's private members page. Nothing is public.
+async function members(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.CONTACTS.list({ prefix: "c:", cursor });
+    for (const k of page.keys) {
+      const c = await env.CONTACTS.get(k.name, "json");
+      if (!c) continue;
+      out.push({
+        name: c.first_name || "", email: c.email, phone: !!c.phone, sms: !!c.sms_consent,
+        plan: c.plan || "free", status: c.status || "lead", billing: c.billing || "",
+        source: [c.utm_source, c.utm_campaign].filter(Boolean).join(" / "),
+        created: c.created_at || "", updated: c.updated_at || "", renews: c.period_end || "",
+      });
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  out.sort((a, z) => (z.created || "").localeCompare(a.created || ""));
+  return json({ ok: true, members: out });
 }
 
 // POST /test-sync?key=ADMIN_KEY {email, first_name, plan, status}: admin-only check that a status
@@ -499,3 +527,36 @@ $("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem
 try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim()})});const j=await r.json();
 $("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
 $("go").disabled=false}}</script></body></html>`;
+
+const MEMBERS_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Members · Tail Josh</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b0f;color:#f4f1ea;font:15px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 14px 60px}h1{font-size:24px;margin:0 0 4px}p{color:#b8b2a6;margin:0 0 14px}
+input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff}
+.btn{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:#ffb238;color:#111;font:inherit;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.chip{padding:8px 12px;border-radius:999px;border:1px solid #333;background:#16161d;color:#ddd;font:inherit;font-size:14px}
+.chip.on{background:#ffb238;color:#111;border-color:#ffb238;font-weight:700}.chip b{margin-left:4px}
+.card{border:1px solid #2a2a33;border-radius:12px;padding:12px;margin-top:10px;background:#111118}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.nm{font-weight:700;font-size:16px}.em{color:#b8b2a6;font-size:14px;word-break:break-all}
+.tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}.meta{color:#8a857c;font-size:13px;margin-top:6px}
+#out{margin-top:12px;color:#ddd}
+</style></head><body><main><h1>Members</h1><p>Everyone who signed up, sorted newest first. Private: only works with your admin key.</p>
+<div id="login"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button class="btn" id="go" type="button">Show members</button></div>
+<div id="app" hidden><input id="q" placeholder="Search name or email"><div class="chips" id="chips"></div><div id="list"></div></div><div id="out"></div></main>
+<script>{const $=id=>document.getElementById(id);let all=[],f="all";
+const G={free:["Free play (email only)","#3a3a44","#ddd"],trial:["Free trial","#2b4a7a","#fff"],daily:["Play of the day","#7a5a12","#fff"],premium:["Premium","#ffb238","#111"],past_due:["Card failed","#8a2b2b","#fff"],canceled:["Cancelled","#555","#fff"]};
+function grp(m){if(m.status==="past_due")return"past_due";if(m.status==="canceled")return"canceled";if(m.status==="trial")return"trial";if(m.status==="active")return m.plan==="premium"?"premium":"daily";return"free"}
+function days(d){if(!d)return"";const n=Math.floor((Date.now()-new Date(d))/864e5);return n<=0?"today":n===1?"1 day ago":n+" days ago"}
+function esc(x){return String(x||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function draw(){const q=$("q").value.trim().toLowerCase();const cnt={all:all.length};for(const m of all){const g=grp(m);cnt[g]=(cnt[g]||0)+1}
+$("chips").innerHTML=["all",...Object.keys(G)].map(k=>'<button type="button" class="chip'+(f===k?" on":"")+'" data-k="'+k+'">'+(k==="all"?"Everyone":G[k][0])+"<b>"+(cnt[k]||0)+"</b></button>").join("");
+document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{f=b.dataset.k;draw()});
+const rows=all.filter(m=>(f==="all"||grp(m)===f)&&(!q||(m.name+" "+m.email).toLowerCase().includes(q)));
+$("list").innerHTML=rows.length?rows.map(m=>{const g=G[grp(m)];const t=grp(m)==="trial"&&m.plan!=="free"?" ("+(m.plan==="premium"?"Premium":"Play of the day")+")":"";
+return'<div class="card"><div class="top"><div><div class="nm">'+esc(m.name||"(no name)")+'</div><div class="em">'+esc(m.email)+'</div></div><span class="tag" style="background:'+g[1]+';color:'+g[2]+'">'+g[0]+t+'</span></div>'
++'<div class="meta">Joined '+(m.created?new Date(m.created).toLocaleDateString("en-US",{month:"short",day:"numeric"})+" ("+days(m.created)+")":"?")
++(m.source?" · from "+esc(m.source):" · from site")+(m.phone?" · phone"+(m.sms?" (texts OK)":""):"")+(m.billing==="annual"?" · annual":"")
++(m.updated&&m.updated!==m.created?" · last change "+days(m.updated):"")+"</div></div>"}).join(""):'<p>No one here yet.</p>'}
+async function load(){$("out").textContent="Loading...";try{const r=await fetch("/members",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value})});const j=await r.json();
+if(j.error){$("out").textContent=j.error;return}try{localStorage.setItem("tjkey",$("key").value)}catch(e){}all=j.members;$("login").hidden=true;$("app").hidden=false;$("out").textContent="";draw()}catch(e){$("out").textContent="Network error, try again."}}
+$("go").onclick=load;$("q").oninput=draw;try{const k=localStorage.getItem("tjkey");if(k){$("key").value=k;load()}}catch(e){}}</script></body></html>`;
