@@ -31,4 +31,7 @@ export const quotes: Quote[] = [
 ]
 
 export const money = (n: number) =>
-  "$" + n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: n % 1 ? 2 : 0 })
+  "$" + n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: n % 1 ? 2 : 0 })
+
+// Member hit shown in the hero stat: Colby's real slip, $74.97 -> $5,396.80 (71.98x, shown as 72x per Carson).
+export const memberHit = { name: "Colby", stake: 74.97, payout: 5396.8, multiple: Math.round(5396.8 / 74.97) }

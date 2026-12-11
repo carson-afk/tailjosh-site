@@ -8,7 +8,7 @@ import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
 import { fmt, sale, saleOn, salePrice, useCountdown, withPromo } from "@/lib/sale"
 import { C, attribution, metaIds, track } from "@/lib/track"
-import { badge, bestMultiple, hits, money, quotes } from "@/data"
+import { badge, hits, memberHit, money, quotes } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
 const goFree = () => document.getElementById("free")?.scrollIntoView({ behavior: "smooth", block: "start" })
@@ -124,9 +124,10 @@ function Hero() {
           <BlurFade delay={0.35}>
             <div className="mt-7 grid grid-cols-3 gap-2 sm:max-w-lg">
               <MiniStat big="0.1%" label="Global rank" />
-              <MiniStat big={<><NumberTicker value={bestMultiple} decimalPlaces={1} delay={0.5} className="text-white" />x</>} label="Recent hit" />
+              <MiniStat big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-white" />x</>} label="Member hit" />
               <MiniStat big="Daily" label={pickTime} />
             </div>
+            <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
           </BlurFade>
 
           <BlurFade delay={0.45}>
