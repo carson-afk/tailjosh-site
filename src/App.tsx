@@ -313,7 +313,7 @@ function Plans() {
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <BlurFade inView>
             <PlanCard
-              name="The Daily"
+              name="Play of the day"
               price={on ? fmt(salePrice(30)) : "$30"}
               was={on ? "$30" : undefined}
               per={on ? "first month" : "/month"}
@@ -339,7 +339,7 @@ function Plans() {
                   ))}
                 </div>
               }
-              items={["15+ plays a week, at least 1 a day", "Often more than 1 play a day", "A notification right to your phone + email", "Weekly free play included"]}
+              items={["Play of the day + many more plays", "Minimum 15 plays a week", "A notification right to your phone + email", "Weekly free play included"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
@@ -509,7 +509,7 @@ const CONSENT =
 /* ---------------- faq ---------------- */
 function Faq() {
   const qa = [
-    ["What do I actually get?", "A notification right to your phone (Whop app) every day, plus an email with the play: the game, the bet, the line, and how many units. The Daily gets one play a day. Premium gets at least 15 a week, with more on busy days."],
+    ["What do I actually get?", "A notification right to your phone (Whop app) every day, plus an email with the play: the game, the bet, the line, and how many units. Play of the day gets one play a day. Premium gets the Play of the day plus many more, a minimum of 15 a week."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
