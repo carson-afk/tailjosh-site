@@ -48,6 +48,7 @@ export default {
       if (url.pathname === "/members" && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
       if (url.pathname === "/members" && req.method === "POST") return await members(req, env);
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
+      if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -98,6 +99,10 @@ async function lead(req, env, cors, ctx) {
   const capi = metaCapiLead(env, req, f, c).catch((e) => console.error("meta capi", e));
   if (ctx && ctx.waitUntil) ctx.waitUntil(capi); else await capi;
   await syncAll(env, c, isNew ? "lead" : null);
+  if (isNew) {
+    const a = alertOwner(env, c, "lead").catch((e) => console.error("alert", e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(a); else await a;
+  }
   return json({ ok: true }, 200, cors);
 }
 
@@ -201,6 +206,7 @@ async function whop(req, env) {
   // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
+  if (changed) await alertOwner(env, c, c.status).catch((e) => console.error("alert", e));
   return json({ ok: true, plan, status });
 }
 
@@ -369,9 +375,54 @@ function json(o, status = 200, extra = {}) {
 function b64decode(s) { return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)); }
 function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode(b))); return btoa(s); }
 
+// ---------------- Owner alerts: a phone notification to Josh on every signup / status change ----------------
+// Channels (set with POST /cfg): "ntfy" = ntfy.sh topic (free ntfy app, subscribe to the same topic),
+// "hook_alerts" = a private Whop chat webhook. Only first name, tier and source are sent (no email/phone).
+const PLAN_NAME = { daily: "Play of the day", premium: "Premium", free: "Free play of the week" };
+async function alertOwner(env, c, kind) {
+  const plan = PLAN_NAME[c.plan] || "Free play of the week";
+  const who = c.first_name || "Someone";
+  const bill = c.plan === "premium" && c.billing === "annual" ? " (annual)" : "";
+  const [emoji, tag, what] = {
+    lead: ["🆕", "new", "Free play of the week signup"],
+    trial: ["🎉", "tada", `${plan}${bill} free trial started`],
+    active: ["💰", "moneybag", `${plan}${bill} is now PAID`],
+    past_due: ["⚠️", "warning", `${plan} card failed`],
+    canceled: ["❌", "x", `${plan} cancelled`],
+  }[kind] || [];
+  if (!what) return;
+  const src = c.utm_source ? `From: ${[c.utm_source, c.utm_campaign].filter(Boolean).join(" / ")}` : "";
+  const title = `${what}: ${who}`;
+  const link = "https://tailjosh-connector.carsonpeters77.workers.dev/members";
+  return sendAlert(env, title, [src, "Tap to open Members"].filter(Boolean).join("\n"), link, emoji, tag);
+}
+async function sendAlert(env, title, text, link, emoji = "", tag = "") {
+  const out = {};
+  const topic = await cfg(env, "ntfy");
+  if (topic) {
+    const r = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, { method: "POST",
+      headers: { Title: title.replace(/[^\x20-\x7E]/g, "").trim() || "Tail Josh", Click: link, Tags: tag || "bell", Priority: "high" },
+      body: text });
+    out.ntfy = r.ok ? "sent" : `failed ${r.status}`;
+  }
+  const hook = await cfg(env, "hook_alerts");
+  if (hook) {
+    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: `${emoji} ${title}\n${text}\n${link}`.trim() }) });
+    out.whop = r.ok ? "sent" : `failed ${r.status}`;
+  }
+  return out;
+}
+async function alertTest(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  const out = await alertOwner(env, { first_name: "Test", plan: b.plan || "premium", billing: "monthly", utm_source: "test" }, b.kind || "trial");
+  return json({ ok: true, ...out });
+}
+
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg"];
+const CFG_KEYS = ["hook_daily", "hook_premium", "hook_free", "hook_alerts", "ntfy", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
