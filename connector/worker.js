@@ -400,7 +400,7 @@ function playLine(x) {
 }
 function chatText(label, play, note, test, tier) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
-  const upsell = tier === "free" ? "\n\nWant a play like this every day? The Daily and Premium start with 3 days free: tailjosh.com/#plans" : "";
+  const upsell = tier === "free" ? "\n\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans" : "";
   return `${test ? "TEST (ignore) · " : ""}${label.toUpperCase()} · ${day}\n\n${play}${note ? `\n\nWhy: ${note}` : ""}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
 }
 
@@ -427,7 +427,7 @@ function playEmail(label, play, note, when, tier) {
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
     : `<b>Get it as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything.`;
   const upsell = tier === "free"
-    ? `<p ${p}>Want a play like this every day? The Daily and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/#plans">See the plans</a>.</p>` : "";
+    ? `<p ${p}>Want a play like this every day? Play of the day and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/#plans">See the plans</a>.</p>` : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
@@ -471,7 +471,7 @@ d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
 function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[E[x.sport]+" "+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();
-$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n"):"(your play shows here)")+(w?"\\n\\nWhy: "+w:"")+(tier==="free"?"\\n\\nWant a play like this every day? The Daily and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n"):"(your play shows here)")+(w?"\\n\\nWhy: "+w:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
