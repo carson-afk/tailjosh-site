@@ -439,6 +439,7 @@ function FreePlay() {
       first_name: name, email, phone: sms ? phone : "", sms_consent: sms ? "yes" : "no",
       sms_consent_text: sms ? CONSENT : "", age_21: "yes", page: location.href,
       submitted_at: new Date().toISOString(), user_agent: navigator.userAgent, ...attribution(),
+      company: String(fd.get("company") || ""),
     }
     setBusy(true)
     try {
@@ -462,6 +463,7 @@ function FreePlay() {
               <h2 className="mt-2 text-3xl font-semibold leading-tight tracking-[-0.02em] sm:text-[44px]">Get this week's free play</h2>
               <p className="mt-3 text-white/60">See one before you pay for one. No card needed.</p>
               <form onSubmit={submit} noValidate className="mt-6 space-y-4">
+                <input name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                 <label className="block text-sm font-semibold">First name<input name="first_name" autoComplete="given-name" className={input} /></label>
                 <label className="block text-sm font-semibold">Email<input name="email" type="email" autoComplete="email" inputMode="email" className={input} /></label>
                 <label className="block text-sm font-semibold">Mobile number <span className="font-normal text-white/40">(to get it by text)</span><input name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="(555) 555-5555" className={input} /></label>

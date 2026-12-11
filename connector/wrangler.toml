@@ -1,0 +1,13 @@
+name = "tailjosh-connector"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "CONTACTS"
+id = "REPLACE_WITH_KV_ID"
+
+[vars]
+WHOP_DAILY_PRODUCT_ID = ""
+WHOP_PREMIUM_PRODUCT_ID = ""
+BEEHIIV_PUB_ID = ""
+AUTOMATIONS = "{}"
