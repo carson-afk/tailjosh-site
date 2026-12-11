@@ -1,0 +1,46 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Cfg = {
+  leadEndpoint?: string
+  checkout?: Record<string, string>
+  recordUrl?: string
+  metaPixelId?: string
+  googleTagId?: string
+  pickTime?: string
+  receipts?: { src: string; caption?: string }[]
+  testimonials?: { name: string; text?: string; detail?: string; video?: string }[]
+}
+const w = window as any
+export const C: Cfg = w.TJ_CONFIG || {}
+
+const KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"]
+const qs = new URLSearchParams(location.search)
+KEYS.forEach((k) => { const v = qs.get(k); if (v) try { sessionStorage.setItem("tj_" + k, v) } catch { /* */ } })
+export function attribution() {
+  const o: Record<string, string> = {}
+  KEYS.forEach((k) => { try { const v = sessionStorage.getItem("tj_" + k); if (v) o[k] = v } catch { /* */ } })
+  return o
+}
+
+if (C.metaPixelId) {
+  ;(function (f: any, b: Document, e: string, v: string) {
+    if (f.fbq) return
+    const n: any = (f.fbq = function (...a: any[]) { n.callMethod ? n.callMethod(...a) : n.queue.push(a) })
+    if (!f._fbq) f._fbq = n
+    n.push = n; n.loaded = true; n.version = "2.0"; n.queue = []
+    const t = b.createElement(e) as HTMLScriptElement; t.async = true; t.src = v
+    b.head.appendChild(t)
+  })(w, document, "script", "https://connect.facebook.net/en_US/fbevents.js")
+  w.fbq("init", C.metaPixelId); w.fbq("track", "PageView")
+}
+if (C.googleTagId) {
+  const g = document.createElement("script"); g.async = true
+  g.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(C.googleTagId)
+  document.head.appendChild(g)
+  w.dataLayer = w.dataLayer || []
+  w.gtag = function () { w.dataLayer.push(arguments) } // eslint-disable-line prefer-rest-params
+  w.gtag("js", new Date()); w.gtag("config", C.googleTagId)
+}
+export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, string> = {}) {
+  if (w.fbq) w.fbq("track", evt, data)
+  if (w.gtag) w.gtag("event", evt === "Lead" ? "generate_lead" : "begin_checkout", data)
+}

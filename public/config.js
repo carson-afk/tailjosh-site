@@ -1,0 +1,37 @@
+// ============================================================
+// Tail Josh site settings. Edit this file, not index.html.
+// Anything left blank is simply hidden or skipped on the site.
+// ============================================================
+window.TJ_CONFIG = {
+  // Where the free-play / lead form sends sign-ups (name, email, phone, SMS consent, UTM tags).
+  // Any URL that accepts a form POST works: Google Apps Script web app, Zapier/Make webhook,
+  // or your email/SMS platform's form endpoint.
+  leadEndpoint: "",
+
+  // Checkout links for each plan (from your payment platform). Blank = button scrolls to the form.
+  checkout: {
+    daily: "",          // $30/mo, 3-day free trial
+    premiumMonthly: "", // $49.99/mo, 3-day free trial
+    premiumAnnual: ""   // $499/yr, 3-day free trial
+  },
+
+  // Link to the public, timestamped record of every pick (wins and losses). Blank = hidden.
+  recordUrl: "",
+
+  // Tracking IDs. Blank = not loaded.
+  metaPixelId: "",
+  googleTagId: "", // GA4 "G-XXXX" or Google Ads "AW-XXXX"
+
+  // Time picks go out, shown on the page.
+  pickTime: "1:00 PM ET",
+
+  // Real receipts. Put images in /assets/receipts/ and list them here, e.g.
+  // { src: "assets/receipts/01.jpg", caption: "Lakers -4.5 • Nov 30" }
+  // Empty list = receipts section hidden.
+  receipts: [],
+
+  // REAL testimonials only: the person's own words, with their written permission.
+  // { name: "Mike R.", text: "...", detail: "Member since Oct", video: "" }
+  // Empty list = testimonials section hidden.
+  testimonials: []
+};
