@@ -10,9 +10,9 @@ window.TJ_CONFIG = {
 
   // Checkout links for each plan (from your payment platform). Blank = button scrolls to the form.
   checkout: {
-    daily: "",          // $30/mo, 3-day free trial
-    premiumMonthly: "", // $49.99/mo, 3-day free trial
-    premiumAnnual: ""   // $499/yr, 3-day free trial
+    daily: "https://whop.com/tailjosh-com/the-daily-7b",          // $30/mo, 3-day free trial
+    premiumMonthly: "https://whop.com/tailjosh-com/premium-ba-6809", // $49.99/mo, 3-day free trial
+    premiumAnnual: "https://whop.com/tailjosh-com/premium-ba-6809"   // $499/yr, 3-day free trial
   },
 
   // Link to the public, timestamped record of every pick (wins and losses). Blank = hidden.

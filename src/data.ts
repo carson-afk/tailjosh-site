@@ -9,9 +9,9 @@ export const hits: Hit[] = [
   { matchup: "Eagles vs. Commanders", bet: "3-leg combo", stake: 1000, payout: 8610, when: "Nov 2026", img: "/assets/receipts/eagles-commanders.png" },
   { matchup: "Vikings vs. Patriots", bet: "5-leg combo", stake: 500, payout: 3180, when: "Dec 2026", img: "/assets/receipts/vikings-patriots.png" },
   { matchup: "NBA", bet: "3-leg combo", stake: 500, payout: 2280, when: "Nov 2026", img: "/assets/receipts/nba-3leg.png" },
-  { matchup: "Bills vs. Rams", bet: "Blake Corum 1+ TD", stake: 300, payout: 1238.08, when: "Oct 12, 2026", img: "/assets/receipts/corum-td.png" },
-  { matchup: "49ers vs. Seahawks", bet: "49ers to win", stake: 361.98, payout: 886.63, when: "Oct 11, 2026", img: "/assets/receipts/49ers-ml.png" },
-  { matchup: "Raiders vs. Jets", bet: "Raiders to win", stake: 400, payout: 842.55, when: "Nov 1, 2026", img: "/assets/receipts/raiders-ml.png" },
+  { matchup: "Bills vs. Rams", bet: "Blake Corum 1+ TD", stake: 300, payout: 1238.08, when: "Oct 2026", img: "/assets/receipts/corum-td.png" },
+  { matchup: "49ers vs. Seahawks", bet: "49ers to win", stake: 361.98, payout: 886.63, when: "Oct 2026", img: "/assets/receipts/49ers-ml.png" },
+  { matchup: "Raiders vs. Jets", bet: "Raiders to win", stake: 400, payout: 842.55, when: "Nov 2026", img: "/assets/receipts/raiders-ml.png" },
 ]
 
 export type Quote = { name: string; text: string; detail?: string; note?: string }
