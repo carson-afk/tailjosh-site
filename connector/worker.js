@@ -649,6 +649,8 @@ async function sendToOne(env, c, m) {
   const ir = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", { method: "POST", headers: H,
     body: JSON.stringify({ email: c.email, firstName: c.first_name || "", tags: [tagName] }) });
   if (!ir.ok) return `identify failed ${ir.status}`;
+  // SendX applies the tag a moment after identify returns; sending right away can hit "zero contacts".
+  await new Promise((res) => setTimeout(res, 6000));
   const r = await fetch("https://api.sendx.io/api/v1/rest/campaign", { method: "POST", headers: H,
     body: JSON.stringify({ name: m.name, subject: m.subject, sender, previewText: m.preview || "", htmlCode: m.html, scheduleType: 1, includedTags: [tagId] }) });
   if (!r.ok) return `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
