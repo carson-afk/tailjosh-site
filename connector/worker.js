@@ -592,22 +592,22 @@ async function todaysPosts(env, plan) {
 }
 function catchupEmail(c, posts) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
-  const a = 'style="color:#b45309;font-weight:600"';
+  const a = 'style="color:#1a0dab"';
   const chat = c.plan === "premium" ? "Premium plays" : "Play of the day";
   const name = c.first_name ? ` ${esc(c.first_name)}` : "";
   const blocks = posts.map((x) => {
     const when = new Date(x.at).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
     return `<p style="margin:0 0 6px;color:#777;font-size:13px">${esc(x.label)} · sent ${esc(when)} ET</p>
-${x.play ? `<div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 10px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(x.play)}</div>` : ""}
+${x.play ? `<p style="margin:0 0 10px;font-size:17px;line-height:26px;font-weight:700;color:#111">${nl(x.play)}</p>` : ""}
 ${x.play && x.note ? `<p ${p}><b>Why:</b> ${nl(x.note)}</p>` : ""}
-${x.lean ? `<div style="border:1px dashed #bbb;border-radius:12px;padding:14px 16px;margin:0 0 18px;background:#fafafa"><p style="margin:0 0 6px;font-size:13px;color:#777;letter-spacing:.5px">📝 JOSH'S NOTES · A LEAN, NOT A PLAY</p><p style="margin:0;line-height:23px;color:#333;font-size:15px">${nl(x.lean)}</p></div>` : ""}`;
+${x.lean ? `<p style="margin:0 0 14px;line-height:22px;color:#222;font-size:15px"><b>My notes (a lean, not a play):</b> ${nl(x.lean)}</p>` : ""}`;
   }).join("\n");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p ${p}>Hey${name}, welcome in!</p>
 <p ${p}>You joined after today's ${posts.length > 1 ? "plays" : "play"} went out, so here ${posts.length > 1 ? "they are" : "it is"}. You didn't miss anything.</p>
 ${blocks}
-<div style="background:#fff7ed;border-radius:10px;padding:12px 14px;margin:8px 0 16px;line-height:22px;color:#333;font-size:14px">📲 <b>From now on, get every play as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything. Today's plays are in that chat too.</div>
+<p style="margin:0 0 14px;line-height:22px;color:#222;font-size:15px"><b>From now on, get every play as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything. Today's plays are in that chat too.</p>
 <p ${p}>Josh</p>
 <p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If you or someone you know has a gambling problem, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
 </div></body></html>`;
@@ -654,7 +654,7 @@ async function catchupTest(req, env) {
 function playEmail(label, play, note, when, tier, lean) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
   const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Play of the day";
-  const a = 'style="color:#b45309;font-weight:600"';
+  const a = 'style="color:#1a0dab"';
   const app = tier === "free"
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
     : `<b>Get it as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything.`;
@@ -663,11 +663,11 @@ function playEmail(label, play, note, when, tier, lean) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
-${play ? `<div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(play)}</div>` : ""}
+${play ? `<p style="margin:0 0 14px;font-size:17px;line-height:26px;font-weight:700;color:#111">${nl(play)}</p>` : ""}
 ${play && note ? `<p ${p}><b>Why:</b> ${nl(note)}</p>` : ""}
-${lean ? `<div style="border:1px dashed #bbb;border-radius:12px;padding:14px 16px;margin:0 0 18px;background:#fafafa"><p style="margin:0 0 6px;font-size:13px;color:#777;letter-spacing:.5px">📝 JOSH'S NOTES · A LEAN, NOT A PLAY</p><p style="margin:0;line-height:23px;color:#333;font-size:15px">${nl(lean)}</p></div>` : ""}
+${lean ? `<p style="margin:0 0 14px;line-height:22px;color:#222;font-size:15px"><b>My notes (a lean, not a play):</b> ${nl(lean)}</p>` : ""}
 ${upsell}
-<div style="background:#fff7ed;border-radius:10px;padding:12px 14px;margin:0 0 16px;line-height:22px;color:#333;font-size:14px">📲 ${app}</div>
+<p style="margin:0 0 14px;line-height:22px;color:#222;font-size:15px">${app}</p>
 <p ${p}>Josh</p>
 <p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If you or someone you know has a gambling problem, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
 </div></body></html>`;
