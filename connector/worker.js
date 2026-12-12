@@ -49,6 +49,7 @@ export default {
       if (url.pathname === "/members" && req.method === "POST") return await members(req, env);
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
       if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
+      if (url.pathname === "/catchup-test" && req.method === "POST") return await catchupTest(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -207,6 +208,10 @@ async function whop(req, env) {
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
   if (changed) await alertOwner(env, c, c.status).catch((e) => console.error("alert", e));
+  // Late joiner: new access on a day plays already went out -> email them today's plays.
+  const PAID = ["trial", "active"];
+  if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
+    await catchUp(env, c).catch((e) => console.error("catchup", e));
   return json({ ok: true, plan, status });
 }
 
@@ -513,6 +518,7 @@ async function postPlay(req, env) {
       out.email = r.ok ? "sent" : `failed ${r.status}: ${t.slice(0, 300)}`;
     }
   }
+  if (!test && tier !== "free") await saveToday(env, tier, { label, play, note, lean }).catch((e) => console.error("saveToday", e));
   const ok = out.whop === "posted" && out.email === "sent";
   return json({ ok, tier, ...out }, ok ? 200 : 207);
 }
@@ -553,6 +559,89 @@ const nl = (s) => esc(s).replace(/\n/g, "<br>");
 const APP_IOS = "https://apps.apple.com/us/app/whop/id1600181492";
 const APP_ANDROID = "https://play.google.com/store/apps/details?id=com.whop.whopapp";
 const FREE_JOIN = "https://whop.com/tailjosh-com/weekly-free-play/";
+// ---------------- Late-joiner catch-up ----------------
+// Each real Play of the day / Premium post is kept for the day (ET). Someone who starts a trial or
+// pays after that gets one email with everything their tier already got today.
+const etDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+async function saveToday(env, tier, post) {
+  const day = etDay();
+  const key = `today:${tier}`;
+  const cur = (await env.CONTACTS.get(key, "json")) || {};
+  const posts = cur.day === day ? cur.posts || [] : [];
+  posts.push({ ...post, at: new Date().toISOString() });
+  await env.CONTACTS.put(key, JSON.stringify({ day, posts: posts.slice(-10) }), { expirationTtl: 2 * 86400 });
+}
+async function todaysPosts(env, plan) {
+  const day = etDay();
+  const tiers = plan === "premium" ? ["daily", "premium"] : ["daily"];
+  const all = [];
+  for (const t of tiers) {
+    const cur = (await env.CONTACTS.get(`today:${t}`, "json")) || {};
+    if (cur.day === day) for (const p of cur.posts || []) all.push({ ...p, tier: t });
+  }
+  return all.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+function catchupEmail(c, posts) {
+  const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
+  const a = 'style="color:#b45309;font-weight:600"';
+  const chat = c.plan === "premium" ? "Premium plays" : "Play of the day";
+  const name = c.first_name ? ` ${esc(c.first_name)}` : "";
+  const blocks = posts.map((x) => {
+    const when = new Date(x.at).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+    return `<p style="margin:0 0 6px;color:#777;font-size:13px">${esc(x.label)} · sent ${esc(when)} ET</p>
+${x.play ? `<div style="border:2px solid #f59e0b;border-radius:12px;padding:16px 18px;margin:0 0 10px;font-size:19px;line-height:28px;font-weight:700;color:#111">${nl(x.play)}</div>` : ""}
+${x.play && x.note ? `<p ${p}><b>Why:</b> ${nl(x.note)}</p>` : ""}
+${x.lean ? `<div style="border:1px dashed #bbb;border-radius:12px;padding:14px 16px;margin:0 0 18px;background:#fafafa"><p style="margin:0 0 6px;font-size:13px;color:#777;letter-spacing:.5px">📝 JOSH'S NOTES · A LEAN, NOT A PLAY</p><p style="margin:0;line-height:23px;color:#333;font-size:15px">${nl(x.lean)}</p></div>` : ""}`;
+  }).join("\n");
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<p ${p}>Hey${name}, welcome in!</p>
+<p ${p}>You joined after today's ${posts.length > 1 ? "plays" : "play"} went out, so here ${posts.length > 1 ? "they are" : "it is"}. You didn't miss anything.</p>
+${blocks}
+<div style="background:#fff7ed;border-radius:10px;padding:12px 14px;margin:8px 0 16px;line-height:22px;color:#333;font-size:14px">📲 <b>From now on, get every play as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything. Today's plays are in that chat too.</div>
+<p ${p}>Josh</p>
+<p style="margin:24px 0 0;line-height:18px;color:#888;font-size:12px">21+. Picks are my opinion, not a guarantee. Bet only what you can afford to lose. If you or someone you know has a gambling problem, call 1-800-GAMBLER.<br>Tail Josh · tailjosh.com · {{.Address}}<br><a href="{{.GlobalUnsubscribeLink}}" style="color:#888">Unsubscribe</a></p>
+</div></body></html>`;
+  return { subject: `Today's ${posts.length > 1 ? "plays" : "play"}, since you just joined`, html };
+}
+// SendX REST can only send campaigns to lists/tags/segments, so give this one person a one-time tag.
+async function catchUp(env, c, force) {
+  const posts = await todaysPosts(env, c.plan);
+  if (!posts.length) return { catchup: "nothing posted today" };
+  const sentKey = `cu:${etDay()}:${c.email}:${c.plan}`;
+  if (!force && (await env.CONTACTS.get(sentKey))) return { catchup: "already sent" };
+  const sender = await senderId(env);
+  if (!env.SENDX_API_KEY || !sender) return { catchup: "SendX not set up" };
+  const H = { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" };
+  const tagName = `tj-catchup-${etDay().replace(/-/g, "")}-${crypto.randomUUID().slice(0, 8)}`;
+  const tr = await fetch("https://api.sendx.io/api/v1/rest/tag", { method: "POST", headers: H, body: JSON.stringify({ name: tagName }) });
+  const tag = tr.ok ? await tr.json() : null;
+  const tagId = tag && (tag.id || (tag.data && tag.data.id));
+  if (!tagId) return { catchup: `tag failed ${tr.status}: ${(await tr.text().catch(() => "")).slice(0, 200)}` };
+  const ir = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", { method: "POST", headers: H,
+    body: JSON.stringify({ email: c.email, firstName: c.first_name || "", tags: [tagName] }) });
+  if (!ir.ok) return { catchup: `identify failed ${ir.status}` };
+  const msg = catchupEmail(c, posts);
+  const r = await fetch("https://api.sendx.io/api/v1/rest/campaign", { method: "POST", headers: H,
+    body: JSON.stringify({ name: `CATCHUP ${c.plan} ${c.email} ${new Date().toISOString()}`, subject: msg.subject, sender,
+      previewText: "Here's what went out earlier today.", htmlCode: msg.html, scheduleType: 1, includedTags: [tagId] }) });
+  if (!r.ok) return { catchup: `failed ${r.status}: ${(await r.text()).slice(0, 200)}` };
+  await env.CONTACTS.put(sentKey, "1", { expirationTtl: 2 * 86400 });
+  return { catchup: "sent", posts: posts.length };
+}
+// POST /catchup-test {key, plan, preview?, email?}: preview the email, or send it to one address (default Carson's test inbox).
+async function catchupTest(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  const plan = b.plan === "premium" ? "premium" : "daily";
+  const c = { first_name: b.first_name || "Test", email: String(b.email || "carsonpeters77@gmail.com").toLowerCase(), plan };
+  let posts = await todaysPosts(env, plan);
+  if (!posts.length || b.sample) posts = [{ label: "Play of the day", tier: "daily", at: new Date().toISOString(),
+    play: "🥊 Oliveira vs Lopes OVER 2.5 rounds (+108)", note: "Sample play for the preview." }];
+  if (b.preview) return new Response(catchupEmail(c, posts).html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  return json({ ok: true, ...(await catchUp(env, c, true)) });
+}
+
 function playEmail(label, play, note, when, tier, lean) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
   const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Play of the day";
@@ -597,7 +686,7 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 <script>{let tier="daily";const $=id=>document.getElementById(id);
 const E={nfl:"🏈",ncaaf:"🏈",nba:"🏀",ncaab:"🏀",wnba:"🏀",nhl:"🏒",mlb:"⚾",soccer:"⚽",ufc:"🥊",tennis:"🎾",golf:"⛳",other:"🎯"};
 const N={nfl:"NFL",ncaaf:"College FB",nba:"NBA",ncaab:"College BB",wnba:"WNBA",nhl:"NHL",mlb:"MLB",soccer:"Soccer",ufc:"UFC",tennis:"Tennis",golf:"Golf",other:"Other"};
-const K={nhl:"red wings|rangers|bruins|maple leafs|leafs|canadiens|habs|senators|sabres|lightning|panthers|islanders|devils|flyers|penguins|capitals|hurricanes|blue jackets|blackhawks|avalanche|stars|wild|predators|blues|jets|flames|oilers|canucks|kraken|golden knights|ducks|sharks|kings|utah mammoth|hockey|puck|goalie",nba:"spurs|celtics|lakers|warriors|knicks|nets|76ers|sixers|raptors|bucks|bulls|cavaliers|cavs|pistons|pacers|heat|magic|hawks|hornets|wizards|nuggets|timberwolves|wolves|thunder|trail blazers|blazers|jazz|suns|clippers|kings|mavericks|mavs|rockets|grizzlies|pelicans|wemby|wembanyama|lebron|curry|tatum|jokic|pritchard|castle|rebounds|assists|threes|three pointers|nba",nfl:"chiefs|eagles|cowboys|49ers|niners|packers|bills|ravens|bengals|steelers|browns|texans|colts|jaguars|titans|broncos|chargers|raiders|dolphins|patriots|jets|giants|commanders|bears|lions|vikings|falcons|panthers|saints|buccaneers|bucs|cardinals|rams|seahawks|touchdown|passing yards|rushing yards|nfl",mlb:"yankees|red sox|dodgers|mets|cubs|astros|braves|phillies|padres|orioles|blue jays|guardians|mariners|brewers|twins|tigers|royals|white sox|reds|pirates|rockies|marlins|nationals|athletics|angels|strikeouts|home run|mlb"};
+const K={ufc:"ufc|mma|by ko|ko/tko|tko|submission|by decision|rounds|octagon|fight|pereira|pavlovich|oliveira|lopes|gordon",nhl:"red wings|rangers|bruins|maple leafs|leafs|canadiens|habs|senators|sabres|lightning|panthers|islanders|devils|flyers|penguins|capitals|hurricanes|blue jackets|blackhawks|avalanche|stars|wild|predators|blues|jets|flames|oilers|canucks|kraken|golden knights|ducks|sharks|kings|utah mammoth|hockey|puck|goalie",nba:"spurs|celtics|lakers|warriors|knicks|nets|76ers|sixers|raptors|bucks|bulls|cavaliers|cavs|pistons|pacers|heat|magic|hawks|hornets|wizards|nuggets|timberwolves|wolves|thunder|trail blazers|blazers|jazz|suns|clippers|kings|mavericks|mavs|rockets|grizzlies|pelicans|wemby|wembanyama|lebron|curry|tatum|jokic|pritchard|castle|rebounds|assists|threes|three pointers|nba",nfl:"chiefs|eagles|cowboys|49ers|niners|packers|bills|ravens|bengals|steelers|browns|texans|colts|jaguars|titans|broncos|chargers|raiders|dolphins|patriots|jets|giants|commanders|bears|lions|vikings|falcons|panthers|saints|buccaneers|bucs|cardinals|rams|seahawks|touchdown|passing yards|rushing yards|nfl",mlb:"yankees|red sox|dodgers|mets|cubs|astros|braves|phillies|padres|orioles|blue jays|guardians|mariners|brewers|twins|tigers|royals|white sox|reds|pirates|rockies|marlins|nationals|athletics|angels|strikeouts|home run|mlb"};
 function guess(t){t=" "+t.toLowerCase()+" ";const hits=Object.keys(K).filter(k=>K[k].split("|").some(w=>t.includes(" "+w)));return hits.length===1?hits[0]:""}
 let last="";
 function addPlay(){const d=document.createElement("div");d.className="card";
