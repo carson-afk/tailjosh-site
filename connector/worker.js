@@ -50,6 +50,8 @@ export default {
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
       if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
       if (url.pathname === "/catchup-test" && req.method === "POST") return await catchupTest(req, env);
+      if (url.pathname === "/free-today" && req.method === "POST") return await freeToday(req, env);
+      if (url.pathname === "/free-catchup-test" && req.method === "POST") return await freeCatchupTest(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -112,6 +114,11 @@ async function lead(req, env, cors, ctx) {
   if (isNew) {
     const a = alertOwner(env, c, "lead").catch((e) => console.error("alert", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(a); else await a;
+    // Late free signup: send them today's free-list email(s) (free play or Premium nudge) they missed.
+    if (c.status === "lead") {
+      const fc = freeCatchUp(env, c).catch((e) => console.error("free catchup", e));
+      if (ctx && ctx.waitUntil) ctx.waitUntil(fc); else await fc;
+    }
   }
   return json({ ok: true }, 200, cors);
 }
@@ -525,6 +532,8 @@ async function postPlay(req, env) {
         method: "POST", headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const t = await r.text();
       out.email = r.ok ? "sent" : `failed ${r.status}: ${t.slice(0, 300)}`;
+      if (r.ok && tier === "free" && !test)
+        await saveFreeEmail(env, { subject, preview: body.previewText, html: body.htmlCode }).catch((e) => console.error("saveFree", e));
     }
   }
   if (!test && tier !== "free") await saveToday(env, tier, { label, play, note, lean }).catch((e) => console.error("saveToday", e));
@@ -619,24 +628,75 @@ async function catchUp(env, c, force) {
   if (!posts.length) return { catchup: "nothing posted today" };
   const sentKey = `cu:${etDay()}:${c.email}:${c.plan}`;
   if (!force && (await env.CONTACTS.get(sentKey))) return { catchup: "already sent" };
+  const msg = catchupEmail(c, posts);
+  const res = await sendToOne(env, c, { name: `CATCHUP ${c.plan} ${c.email} ${new Date().toISOString()}`,
+    subject: msg.subject, preview: "Here's what went out earlier today.", html: msg.html });
+  if (res !== "sent") return { catchup: res };
+  await env.CONTACTS.put(sentKey, "1", { expirationTtl: 2 * 86400 });
+  return { catchup: "sent", posts: posts.length };
+}
+// Send one email to one person now. SendX REST can only send campaigns to lists/tags/segments,
+// so the person gets a one-time tag. (Single-recipient REST sends have not been held for review.)
+async function sendToOne(env, c, m) {
   const sender = await senderId(env);
-  if (!env.SENDX_API_KEY || !sender) return { catchup: "SendX not set up" };
+  if (!env.SENDX_API_KEY || !sender) return "SendX not set up";
   const H = { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" };
-  const tagName = `tj-catchup-${etDay().replace(/-/g, "")}-${crypto.randomUUID().slice(0, 8)}`;
+  const tagName = `tj-1x-${etDay().replace(/-/g, "")}-${crypto.randomUUID().slice(0, 8)}`;
   const tr = await fetch("https://api.sendx.io/api/v1/rest/tag", { method: "POST", headers: H, body: JSON.stringify({ name: tagName }) });
   const tag = tr.ok ? await tr.json() : null;
   const tagId = tag && (tag.id || (tag.data && tag.data.id));
-  if (!tagId) return { catchup: `tag failed ${tr.status}: ${(await tr.text().catch(() => "")).slice(0, 200)}` };
+  if (!tagId) return `tag failed ${tr.status}`;
   const ir = await fetch("https://api.sendx.io/api/v1/rest/contact/identify", { method: "POST", headers: H,
     body: JSON.stringify({ email: c.email, firstName: c.first_name || "", tags: [tagName] }) });
-  if (!ir.ok) return { catchup: `identify failed ${ir.status}` };
-  const msg = catchupEmail(c, posts);
+  if (!ir.ok) return `identify failed ${ir.status}`;
   const r = await fetch("https://api.sendx.io/api/v1/rest/campaign", { method: "POST", headers: H,
-    body: JSON.stringify({ name: `CATCHUP ${c.plan} ${c.email} ${new Date().toISOString()}`, subject: msg.subject, sender,
-      previewText: "Here's what went out earlier today.", htmlCode: msg.html, scheduleType: 1, includedTags: [tagId] }) });
-  if (!r.ok) return { catchup: `failed ${r.status}: ${(await r.text()).slice(0, 200)}` };
-  await env.CONTACTS.put(sentKey, "1", { expirationTtl: 2 * 86400 });
-  return { catchup: "sent", posts: posts.length };
+    body: JSON.stringify({ name: m.name, subject: m.subject, sender, previewText: m.preview || "", htmlCode: m.html, scheduleType: 1, includedTags: [tagId] }) });
+  if (!r.ok) return `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
+  return "sent";
+}
+
+// Free-list emails sent today (from /post free, or registered with /free-today for emails sent in the SendX UI).
+async function saveFreeEmail(env, m) {
+  const day = etDay();
+  const cur = (await env.CONTACTS.get("today:freemail", "json")) || {};
+  const emails = cur.day === day ? cur.emails || [] : [];
+  emails.push({ subject: clip(m.subject, 200), preview: clip(m.preview, 200), html: String(m.html || "").slice(0, 60000), at: new Date().toISOString() });
+  await env.CONTACTS.put("today:freemail", JSON.stringify({ day, emails: emails.slice(-5) }), { expirationTtl: 2 * 86400 });
+}
+async function freeCatchUp(env, c, force) {
+  const cur = (await env.CONTACTS.get("today:freemail", "json")) || {};
+  const emails = cur.day === etDay() ? cur.emails || [] : [];
+  if (!emails.length) return { free_catchup: "nothing sent to the free list today" };
+  const out = [];
+  for (let i = 0; i < emails.length; i++) {
+    const k = `fc:${etDay()}:${c.email}:${i}`;
+    if (!force && (await env.CONTACTS.get(k))) { out.push("already sent"); continue; }
+    const e = emails[i];
+    const res = await sendToOne(env, c, { name: `FREE CATCHUP ${c.email} ${new Date().toISOString()}`, subject: e.subject, preview: e.preview, html: e.html });
+    if (res === "sent" && !force) await env.CONTACTS.put(k, "1", { expirationTtl: 2 * 86400 });
+    out.push(res);
+  }
+  return { free_catchup: out };
+}
+// POST /free-today {key, subject, preview, html} registers a free-list email sent from the SendX UI today.
+// {key, list:true} shows today's list; {key, clear:true} empties it.
+async function freeToday(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  if (b.clear) { await env.CONTACTS.delete("today:freemail"); return json({ ok: true, cleared: true }); }
+  if (!b.list) {
+    if (!b.subject || !b.html) return json({ error: "subject and html needed" }, 400);
+    await saveFreeEmail(env, b);
+  }
+  const cur = (await env.CONTACTS.get("today:freemail", "json")) || {};
+  return json({ ok: true, day: cur.day, emails: (cur.emails || []).map((e) => ({ subject: e.subject, at: e.at })) });
+}
+// POST /free-catchup-test {key, first_name?, email?}: send today's free-list email(s) to one address (default Carson's test inbox).
+async function freeCatchupTest(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  const c = { first_name: b.first_name || "Test", email: String(b.email || "carsonpeters77@gmail.com").toLowerCase(), plan: "free" };
+  return json({ ok: true, ...(await freeCatchUp(env, c, true)) });
 }
 // POST /catchup-test {key, plan, preview?, email?}: preview the email, or send it to one address (default Carson's test inbox).
 async function catchupTest(req, env) {
