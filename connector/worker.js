@@ -383,7 +383,7 @@ const MEMBERS_URL = "https://tailjosh-connector.carsonpeters77.workers.dev/membe
 function alertContent(c, kind) {
   const plan = PLAN_NAME[c.plan] || "Free play of the week";
   const annual = c.plan === "premium" && c.billing === "annual";
-  const price = c.plan === "premium" ? (annual ? "$499/yr" : "$49.99/mo") : c.plan === "daily" ? "$30/mo" : "free";
+  const price = c.plan === "premium" ? (annual ? "$349/yr" : "$49.99/mo") : c.plan === "daily" ? "$30/mo" : "free";
   const who = c.first_name || c.email.split("@")[0];
   const fmt = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
   const day = (d) => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });

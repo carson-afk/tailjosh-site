@@ -326,15 +326,15 @@ function Plans() {
             <PlanCard
               featured
               name="Premium"
-              price={on ? fmt(salePrice(annual ? 499 : 49.99)) : annual ? "$499" : "$49.99"}
-              was={on ? (annual ? "$499" : "$49.99") : undefined}
+              price={on ? fmt(salePrice(annual ? 349 : 49.99)) : annual ? "$349" : "$49.99"}
+              was={on ? (annual ? "$349" : "$49.99") : undefined}
               per={on ? (annual ? "first year" : "first month") : annual ? "/year" : "/month"}
               toggle={
                 <div className="mt-3 inline-flex rounded-full bg-black/50 p-1 text-sm">
                   {[false, true].map((a) => (
                     <button key={String(a)} onClick={() => setAnnual(a)} className={cn("relative rounded-full px-4 py-1.5 font-semibold", annual === a ? "text-black" : "text-white/60")}>
                       {annual === a && <motion.span layoutId="bill" className="absolute inset-0 rounded-full bg-gradient-to-r from-gold to-ember" transition={{ type: "spring", stiffness: 400, damping: 30 }} />}
-                      <span className="relative">{a ? "Annual · save $100" : "Monthly"}</span>
+                      <span className="relative">{a ? "Annual · save $250" : "Monthly"}</span>
                     </button>
                   ))}
                 </div>
@@ -347,9 +347,9 @@ function Plans() {
               }
               fine={on
                 ? annual
-                  ? `3-day free trial, then ${fmt(salePrice(499))} for your first year, then $499/year. Renews automatically until you cancel. Cancel anytime.`
+                  ? `3-day free trial, then ${fmt(salePrice(349))} for your first year, then $349/year. Renews automatically until you cancel. Cancel anytime.`
                   : `3-day free trial, then ${fmt(salePrice(49.99))} for your first month, then $49.99/month. Renews automatically until you cancel. Cancel anytime.`
-                : annual ? "$499/year after your 3-day trial unless you cancel." : "$49.99/month after your 3-day trial unless you cancel."}
+                : annual ? "$349/year after your 3-day trial unless you cancel." : "$49.99/month after your 3-day trial unless you cancel."}
             />
           </BlurFade>
         </div>

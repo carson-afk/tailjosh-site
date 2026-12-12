@@ -42,7 +42,7 @@ if (C.googleTagId) {
   w.gtag("js", new Date()); w.gtag("config", C.googleTagId)
 }
 // List price per plan, sent with InitiateCheckout so Meta can optimize toward higher-value plans.
-const PLAN_VALUE: Record<string, number> = { daily: 30, premiumMonthly: 49.99, premiumAnnual: 499 }
+const PLAN_VALUE: Record<string, number> = { daily: 30, premiumMonthly: 49.99, premiumAnnual: 349 }
 // IDs that let Meta match a server-side (Conversions API) Lead to this visitor and de-duplicate it.
 function cookie(n: string) { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : "" }
 export function metaIds() {
