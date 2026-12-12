@@ -14,6 +14,13 @@ const pickTime = C.pickTime || "1:00 PM ET"
 const goFree = () => document.getElementById("free")?.scrollIntoView({ behavior: "smooth", block: "start" })
 
 export default function App() {
+  // Ads can land on a section with ?go=plans (or ?go=free); query params survive UTMs, unlike #hash.
+  useEffect(() => {
+    const go = new URLSearchParams(location.search).get("go")
+    if (!go || !/^[a-z]+$/.test(go)) return
+    const t = setTimeout(() => document.getElementById(go)?.scrollIntoView({ block: "start" }), 400)
+    return () => clearTimeout(t)
+  }, [])
   return (
     <div className="relative overflow-x-clip">
       <SaleBar />
