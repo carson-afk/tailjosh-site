@@ -476,11 +476,6 @@ function FreePlay() {
                 <input name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                 <label className="block text-sm font-semibold">First name<input name="first_name" autoComplete="given-name" className={input} /></label>
                 <label className="block text-sm font-semibold">Email<input name="email" type="email" autoComplete="email" inputMode="email" className={input} /></label>
-                <label className="block text-sm font-semibold">Mobile number <span className="font-normal text-white/40">(to get it by text)</span><input name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="(555) 555-5555" className={input} /></label>
-                <label className="flex gap-3 text-[12px] leading-relaxed text-white/50">
-                  <input type="checkbox" name="sms_consent" value="yes" className="mt-0.5 h-5 w-5 flex-none accent-[#ffc24a]" />
-                  <span>{CONSENT} <a href="/sms-terms.html" className="underline">SMS Terms</a> · <a href="/privacy.html" className="underline">Privacy</a></span>
-                </label>
                 <label className="flex items-center gap-3 text-sm text-white/70">
                   <input type="checkbox" name="age_21" value="yes" className="h-5 w-5 accent-[#ffc24a]" /> I'm 21 or older.
                 </label>
