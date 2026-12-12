@@ -71,6 +71,13 @@ async function lead(req, env, cors, ctx) {
   const sms = f.sms_consent === "yes";
   const phone = sms ? normPhone(f.phone) : "";
 
+  // Ad clicks carry utm_* + fbclid in the landing URL. The site also sends them as fields, but some
+  // in-app browsers (Instagram/Facebook) lose them, so fall back to the page URL itself.
+  let q = new URLSearchParams();
+  try { q = new URL(String(f.page || "")).searchParams; } catch { /* no page */ }
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"]) if (!f[k] && q.get(k)) f[k] = q.get(k);
+  if (!f.fbc && f.fbclid) f.fbc = `fb.1.${Date.now()}.${clip(f.fbclid, 400)}`;
+
   const prev = (await getContact(env, email)) || {};
   const now = new Date().toISOString();
   const c = {
@@ -88,6 +95,8 @@ async function lead(req, env, cors, ctx) {
     utm_medium: clip(f.utm_medium, 100) || prev.utm_medium || "",
     utm_campaign: clip(f.utm_campaign, 100) || prev.utm_campaign || "",
     utm_content: clip(f.utm_content, 100) || prev.utm_content || "",
+    utm_term: clip(f.utm_term, 100) || prev.utm_term || "",
+    fbclid: clip(f.fbclid, 400) || prev.fbclid || "",
     // A free-play signup never downgrades a paying member.
     plan: prev.plan || "free",
     status: prev.status || "lead",
@@ -285,7 +294,7 @@ async function members(req, env) {
       out.push({
         name: c.first_name || "", email: c.email, phone: !!c.phone, sms: !!c.sms_consent,
         plan: c.plan || "free", status: c.status || "lead", billing: c.billing || "",
-        source: [c.utm_source, c.utm_campaign].filter(Boolean).join(" / "),
+        source: [c.utm_source, c.utm_content || c.utm_campaign, c.utm_term].filter(Boolean).join(" / "),
         created: c.created_at || "", updated: c.updated_at || "", renews: c.period_end || "",
       });
     }
@@ -341,7 +350,7 @@ async function syncSms(env, c) {
 // ---------------- Export ----------------
 async function exportCsv(url, env) {
   if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
-  const cols = ["email", "first_name", "phone", "sms_consent", "sms_consent_at", "plan", "status", "billing", "utm_source", "utm_campaign", "created_at", "updated_at"];
+  const cols = ["email", "first_name", "phone", "sms_consent", "sms_consent_at", "plan", "status", "billing", "utm_source", "utm_campaign", "utm_content", "utm_term", "created_at", "updated_at"];
   const rows = [cols.join(",")];
   let cursor;
   do {
