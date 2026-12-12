@@ -392,25 +392,30 @@ function PlanCard(p: { name: string; price: string; was?: string; per: string; i
 /* ---------------- testimonials (real customers, with permission) ---------------- */
 function Testimonials() {
   return (
-    <section className="px-5 py-16">
-      <div className="mx-auto max-w-6xl">
+    <section className="relative overflow-hidden px-5 py-16">
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_50%_at_50%_0%,rgba(255,194,74,.16),transparent_70%)]" />
+      <div className="relative mx-auto max-w-6xl">
         <SectionHead kicker="From people who tail" title="Don't take my word for it" />
-        <div className="mt-8 grid gap-3 md:grid-cols-2">
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
           {quotes.map((q, i) => (
             <BlurFade key={i} delay={0.06 * i} inView>
-              <figure className="h-full rounded-2xl border border-white/10 bg-white/[.02] p-6">
-                {q.detail && <div className="mb-3 inline-block rounded-full bg-gold/10 px-3 py-1 text-sm font-semibold text-gold">{q.detail}</div>}
-                <blockquote className="text-[17px] leading-relaxed text-white/85">“{q.text}”</blockquote>
-                <figcaption className="mt-4 flex items-center gap-3">
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-gold to-ember font-semibold text-black">{q.name[0]}</span>
-                  <span className="font-semibold">{q.name}</span>
+              <figure className="relative flex h-full flex-col rounded-3xl bg-[#fff6e6] p-6 text-[#1b1409] shadow-[0_10px_40px_-12px_rgba(255,160,60,.35)] ring-1 ring-gold/40">
+                <span aria-hidden className="-mb-7 block font-serif text-6xl leading-none text-ember/70">&ldquo;</span>
+                {q.detail && <div className="mb-3 inline-block self-start rounded-full bg-ember/15 px-3 py-1 text-sm font-semibold text-[#9a3d0a]">{q.detail}</div>}
+                <blockquote className="relative text-[17px] leading-relaxed text-[#2a2013]">{q.text}</blockquote>
+                <figcaption className="mt-auto flex items-center gap-3 pt-5">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-gold to-ember text-lg font-bold text-black">{q.name[0]}</span>
+                  <span className="leading-tight">
+                    <span className="block font-semibold text-[#1b1409]">{q.name}</span>
+                    <span className="block text-xs font-medium text-[#7a5a2a]">Paid member</span>
+                  </span>
                 </figcaption>
-                {q.note && <p className="mt-3 text-xs text-white/40">{q.note}</p>}
+                {q.note && <p className="mt-3 text-xs text-[#6b5434]">{q.note}</p>}
               </figure>
             </BlurFade>
           ))}
         </div>
-        <p className="mt-5 text-center text-xs text-white/35">Real customers who bought picks from Josh before launch, in their own words. Individual results vary.</p>
+        <p className="mt-5 text-center text-xs text-white/55">Real customers who bought picks from Josh before launch, in their own words. Individual results vary.</p>
       </div>
     </section>
   )
