@@ -38,7 +38,7 @@ feed("06-plans", '''<div class="kick">Plans</div>
 <h1 class="h">3 days free.<br><span class="g">Then pick your lane.</span></h1>
 <div class="plans">
 <div class="plan"><h3>The Daily</h3><div class="price">$30<small>/mo</small></div><ul><li>1 play every day, 1 PM ET</li><li>Phone notification + email</li><li>Weekly free play</li></ul></div>
-<div class="plan hot"><div class="tag">Most plays</div><h3>Premium</h3><div class="price">$49.99<small>/mo</small></div><div class="alt">or $499/yr</div><ul><li>15+ plays a week</li><li>Extra on weekends</li><li>Phone notification + email</li></ul></div>
+<div class="plan hot"><div class="tag">Most plays</div><h3>Premium</h3><div class="price">$49.99<small>/mo</small></div><div class="alt">or $349/yr</div><ul><li>15+ plays a week</li><li>Extra on weekends</li><li>Phone notification + email</li></ul></div>
 </div>
 <p class="p c">Cancel anytime. Link in bio.</p>''')
 slippost("07-corum", "Recent win &middot; Oct 2026 &middot; Bills vs. Rams", '$300 <span class="arr">&rarr;</span> <span class="g">$1,238</span>', "Blake Corum anytime TD at 23%.", "corum-td.png", 630)
@@ -83,7 +83,7 @@ feed("17-sale", '''<div class="kick">Christmas sale &middot; ends Dec 31</div>
 <h1 class="h xl"><span class="g">50% off</span><br>every plan.</h1>
 <div class="plans">
 <div class="plan"><h3>The Daily</h3><div class="price">$15<small> 1st month</small></div><div class="then">then $30/mo</div><ul><li>1 play every day</li><li>Phone notification + email</li></ul></div>
-<div class="plan hot"><div class="tag">Best deal</div><h3>Premium</h3><div class="price">$25<small> 1st month</small></div><div class="then">then $49.99/mo</div><div class="alt">or $249.50 1st year, then $499/yr</div><ul><li>15+ plays a week</li><li>Phone notification + email</li></ul></div>
+<div class="plan hot"><div class="tag">Best deal</div><h3>Premium</h3><div class="price">$25<small> 1st month</small></div><div class="then">then $49.99/mo</div><div class="alt">or $174.50 1st year, then $349/yr</div><ul><li>15+ plays a week</li><li>Phone notification + email</li></ul></div>
 </div>
 <p class="renew">3-day free trial, then 50% off your first month or year. Renews at the regular price. Cancel anytime. Ends Dec 31. Link in bio.</p>''')
 feed("18-sale-why", '''<div class="kick">Christmas sale</div>
@@ -95,7 +95,7 @@ feed("18-sale-why", '''<div class="kick">Christmas sale</div>
 </div>
 <div class="cta">Ends Dec 31 &middot; tailjosh.com</div>''')
 story("s8-sale", '''<div class="mid"><div class="kick">Christmas sale</div><h1 class="h xl"><span class="g">50% off</span><br>every plan.</h1>
-<p class="p">First payment half off: The Daily $15, Premium $25 first month or $249.50 first year. Then regular price, auto-renews. Cancel anytime.</p><p class="p">Ends Dec 31.</p><div class="linkbox">LINK STICKER HERE &rarr; tailjosh.com</div></div>''')
+<p class="p">First payment half off: The Daily $15, Premium $25 first month or $174.50 first year. Then regular price, auto-renews. Cancel anytime.</p><p class="p">Ends Dec 31.</p><div class="linkbox">LINK STICKER HERE &rarr; tailjosh.com</div></div>''')
 story("s9-sale-countdown", '''<div class="mid"><div class="kick">Half price ends</div><h1 class="h xl">Dec 31.</h1>
 <p class="p">50% off your first payment until the new year. Add a Countdown sticker here.</p><div class="linkbox">LINK STICKER HERE &rarr; tailjosh.com</div></div>''')
 
@@ -133,6 +133,9 @@ story("s13-ufc335", '''<div class="mid"><div class="kick">Last weekend &middot; 
 <div class="slipwrap" style="width:860px"><img class="slip" src="src/ufc334-combo.jpg"></div>'''+UFCBOX+'''<div class="linkbox">LINK STICKER HERE &rarr; tailjosh.com</div></div>''')
 
 exec(open('winposts.py').read())
+exec(open('ufc335.py').read())
+exec(open('resultcards.py').read())
+exec(open('nfl.py').read())
 # ---------- stories ----------
 story("s1-freeplay", '''<div class="mid"><div class="kick">This week</div><h1 class="h xl">Free play<br><span class="g">drops this week.</span></h1>
 <p class="p">Tap the link. Drop your number or email. That's it.</p><div class="linkbox">LINK STICKER HERE &rarr; tailjosh.com</div></div>''')
