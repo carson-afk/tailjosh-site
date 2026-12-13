@@ -136,6 +136,7 @@ exec(open('winposts.py').read())
 exec(open('ufc335.py').read())
 exec(open('resultcards.py').read())
 exec(open('nfl.py').read())
+exec(open('win1213.py').read())
 # ---------- stories ----------
 story("s1-freeplay", '''<div class="mid"><div class="kick">This week</div><h1 class="h xl">Free play<br><span class="g">drops this week.</span></h1>
 <p class="p">Tap the link. Drop your number or email. That's it.</p><div class="linkbox">LINK STICKER HERE &rarr; tailjosh.com</div></div>''')
