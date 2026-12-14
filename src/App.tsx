@@ -323,11 +323,11 @@ function Plans() {
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <BlurFade inView>
             <PlanCard
-              name="Play of the day"
+              name="Basic"
               price={on ? fmt(salePrice(30)) : "$30"}
               was={on ? "$30" : undefined}
               per={on ? "first month" : "/month"}
-              items={[`1 play every day at ${pickTime}`, "A notification right to your phone + email", "Weekly free play included", "Cancel anytime"]}
+              items={["Minimum 1 play per day, plus bonus plays on big slates", "A notification right to your phone + email", "The why behind every play", "Weekly free play included", "Cancel anytime"]}
               cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">Start 3-day free trial</a>}
               fine={on ? `3-day free trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
@@ -349,7 +349,7 @@ function Plans() {
                   ))}
                 </div>
               }
-              items={["Play of the day + many more plays", "Minimum 15 plays a week", "A notification right to your phone + email", "Weekly free play included"]}
+              items={["Everything in Basic", "Minimum 2 plays per day", "Josh's notes: the leans I'm watching that didn't make the card", "Extra plays on NFL Sundays and fight nights, plus small fun longshots", "Direct line to Josh", "Save $250 a year with annual"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
                   Start 3-day free trial
@@ -508,7 +508,7 @@ function FreePlay() {
               <p className="mx-auto mt-2 max-w-sm text-sm text-white/60">Heads up: the free play can come <b className="text-white">any day of the week</b>. It depends on the slate, and it always goes out before the game.</p>
               <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-5 text-left">
                 <p className="font-semibold">🔥 Want a play today?</p>
-                <p className="mt-1 text-sm text-white/70">Start Play of the day free for 3 days. Today's play is waiting in the app as soon as you join, and then you get one every day at {pickTime}.{saleOn() ? ` Half off your first month through Dec 31.` : ""}</p>
+                <p className="mt-1 text-sm text-white/70">Start Basic free for 3 days. Today's play is waiting in the app as soon as you join, and then you get one every day at {pickTime}.{saleOn() ? ` Half off your first month through Dec 31.` : ""}</p>
                 <a href={withPromo(C.checkout?.daily) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "daily", from: "free-signup" })} className="mt-4 flex h-12 items-center justify-center rounded-full bg-white font-bold text-black">Get today's play: 3 days free</a>
                 <p className="mt-2 text-xs text-white/45">{saleOn() ? `Then ${fmt(salePrice(30))} for your first month, then $30/month.` : "Then $30/month."} Cancel anytime before it renews.</p>
               </div>
@@ -536,7 +536,7 @@ const CONSENT =
 /* ---------------- faq ---------------- */
 function Faq() {
   const qa = [
-    ["What do I actually get?", "A notification right to your phone (Whop app) every day, plus an email with the play: the game, the bet, the line, and how many units. Play of the day gets one play a day. Premium gets the Play of the day plus many more, a minimum of 15 a week."],
+    ["What do I actually get?", "A notification right to your phone (Whop app) every day, plus an email with the play: the game, the bet, the line, and why I like it. Basic gets a minimum of 1 play a day, plus bonus plays on big slates. Premium gets everything in Basic plus a minimum of 2 plays a day, Josh's notes, extra plays on NFL Sundays and fight nights, and a direct line to me."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
