@@ -485,7 +485,8 @@ async function whopOwnerPush(env, push) {
   const r = await fetch("https://api.whop.com/api/v1/notifications", {
     method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
     body: JSON.stringify({ account_id: (await cfg(env, "alert_biz")) || WHOP_BIZ, title: push.title, content: push.content, rest_path: "/latest" }) });
-  return r.ok ? "sent" : `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
+  const body = (await r.text()).slice(0, 200);
+  return r.ok ? `sent ${body}` : `failed ${r.status}: ${body}`;
 }
 async function alertOwner(env, c, kind, only) {
   const msg = alertContent(c, kind);
