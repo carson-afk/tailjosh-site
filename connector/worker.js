@@ -471,11 +471,33 @@ ${rows.map(([k, v]) => `<tr><td style="color:#777;padding:6px 8px 6px 0;width:90
 <ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.5">${a.next.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul>
 <p style="margin:24px 0"><a href="${MEMBERS_URL}" style="background:#ffb238;color:#111;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;display:inline-block">View them on your Members page</a></p>
 <p style="color:#999;font-size:12px">Only you get this alert. Tail Josh</p></div></body></html>`;
-  return { subject: `${a.emoji} ${a.subject}`, html };
+  const push = { title: `${a.emoji} ${a.subject}`.slice(0, 120),
+    content: [c.email, `${plan} (${price})`, fmt(c.updated_at || Date.now()), src ? `From: ${src}` : ""].filter(Boolean).join(" · ").slice(0, 400) };
+  return { subject: `${a.emoji} ${a.subject}`, html, push };
 }
-async function alertOwner(env, c, kind) {
+// Instant owner alert: a Whop push notification to the company's team (Josh's Whop app).
+// SendX reviews (quarantines) most campaigns, so the email copy can arrive late; this one never waits.
+const WHOP_BIZ = "biz_Brou7TblrXYkaG";
+async function whopOwnerPush(env, push) {
+  if (!env.WHOP_API_KEY) return "no WHOP_API_KEY";
+  const r = await fetch("https://api.whop.com/api/v1/notifications", {
+    method: "POST", headers: { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ account_id: (await cfg(env, "alert_biz")) || WHOP_BIZ, title: push.title, content: push.content, rest_path: "/users" }) });
+  return r.ok ? "sent" : `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
+}
+async function alertOwner(env, c, kind, only) {
   const msg = alertContent(c, kind);
-  if (!msg || !env.SENDX_API_KEY) return { email: "skipped" };
+  if (!msg) return { email: "skipped" };
+  const [push, mail] = await Promise.all([
+    only === "email" ? "skipped" : whopOwnerPush(env, msg.push).catch((e) => `error ${e.message}`),
+    only === "push" ? { email: "skipped" } : alertEmail(env, c, kind, msg).catch((e) => ({ email: `error ${e.message}` })),
+  ]);
+  const out = { push, ...mail };
+  await env.CONTACTS.put("alert:last", JSON.stringify({ at: new Date().toISOString(), kind, email: c.email, ...out }), { expirationTtl: 30 * 864e5 }).catch(() => {});
+  return out;
+}
+async function alertEmail(env, c, kind, msg) {
+  if (!env.SENDX_API_KEY) return { email: "skipped" };
   const seg = (await cfg(env, "alert_seg")) || (await cfg(env, "test_seg"));
   const sender = await senderId(env);
   if (!seg || !sender) return { email: "no segment/sender" };
@@ -492,12 +514,12 @@ async function alertTest(req, env) {
     utm_source: "facebook", utm_campaign: "test alert", updated_at: new Date().toISOString(),
     period_end: new Date(Date.now() + 3 * 864e5).toISOString() };
   if (b.preview) return new Response(alertContent(c, b.kind || "lead").html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-  return json({ ok: true, ...(await alertOwner(env, c, b.kind || "lead")) });
+  return json({ ok: true, ...(await alertOwner(env, c, b.kind || "lead", b.only)) });
 }
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_biz"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
