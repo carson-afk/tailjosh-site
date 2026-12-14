@@ -55,8 +55,8 @@ export default {
       if (url.pathname === "/free-catchup-test" && req.method === "POST") return await freeCatchupTest(req, env);
       if (url.pathname === "/t" && req.method === "POST") return await collect(req, env);
       if (url.pathname === "/stats" && req.method === "GET") return new Response(STATS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
-      if (url.pathname === "/stats" && req.method === "POST") return await stats(req, env);
-      if (url.pathname === "/stats-backfill" && req.method === "POST") return await statsBackfill(req, env);
+      if (url.pathname === "/stats" && req.method === "POST") return withCors(await stats(req, env), cors);
+      if (url.pathname === "/stats-backfill" && req.method === "POST") return withCors(await statsBackfill(req, env), cors);
       if (url.pathname === "/readout-test" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); await dailyReadout(env); return json({ ok: true }); }
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
@@ -411,6 +411,7 @@ function corsHeaders(req) {
     "Access-Control-Allow-Headers": "Content-Type",
   };
 }
+function withCors(res, cors) { Object.entries(cors).forEach(([k, v]) => res.headers.set(k, v)); return res; }
 function json(o, status = 200, extra = {}) {
   return new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", ...extra } });
 }
