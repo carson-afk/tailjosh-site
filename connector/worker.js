@@ -52,6 +52,7 @@ export default {
       if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
       if (url.pathname === "/catchup-test" && req.method === "POST") return await catchupTest(req, env);
       if (url.pathname === "/free-today" && req.method === "POST") return await freeToday(req, env);
+      if (url.pathname === "/trial-welcome" && req.method === "POST") return await trialWelcomeAdmin(req, env);
       if (url.pathname === "/free-catchup-test" && req.method === "POST") return await freeCatchupTest(req, env);
       if (url.pathname === "/t" && req.method === "POST") return await collect(req, env);
       if (url.pathname === "/stats" && req.method === "GET") return new Response(STATS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
@@ -250,6 +251,9 @@ async function whop(req, env, ctx) {
   const PAID = ["trial", "active"];
   if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
     await catchUp(env, c).catch((e) => console.error("catchup", e));
+  // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
+  if (changed && c.status === "trial" && prev.status !== "trial")
+    await trialWelcome(env, c).catch((e) => console.error("trial welcome", e));
   return json({ ok: true, plan, status });
 }
 
@@ -525,7 +529,7 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -753,6 +757,31 @@ async function sendToOne(env, c, m) {
     body: JSON.stringify({ name: m.name, subject: m.subject, sender, previewText: m.preview || "", htmlCode: m.html, scheduleType: 1, includedTags: [tagId] }) });
   if (!r.ok) return `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
   return "sent";
+}
+
+// Backup trial welcome: sent by the worker only while cfg trial_welcome is "on" (SendX trial workflow down).
+// Template lives in KV tpl:trial_welcome ({subject, preview, html}), set with POST /trial-welcome. Once per person.
+async function trialWelcome(env, c, force) {
+  if (!force && (await cfg(env, "trial_welcome")) !== "on") return { trial_welcome: "off" };
+  const t = await env.CONTACTS.get("tpl:trial_welcome", "json");
+  if (!t || !t.html) return { trial_welcome: "no template" };
+  const k = `tw:${c.email}`;
+  if (!force && (await env.CONTACTS.get(k))) return { trial_welcome: "already sent" };
+  const res = await sendToOne(env, c, { name: `TRIAL WELCOME ${c.email} ${new Date().toISOString()}`, subject: t.subject, preview: t.preview, html: t.html });
+  if (res === "sent" && !force) await env.CONTACTS.put(k, "1", { expirationTtl: 30 * 86400 });
+  console.log("trial welcome", c.email, res);
+  return { trial_welcome: res };
+}
+// POST /trial-welcome {key, subject, preview, html} saves the template; {key, show:true} shows it;
+// {key, test:true, email?, first_name?} sends it to one address (default Carson's test inbox).
+async function trialWelcomeAdmin(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  if (b.html) await env.CONTACTS.put("tpl:trial_welcome", JSON.stringify({ subject: clip(b.subject, 200), preview: clip(b.preview, 200), html: String(b.html).slice(0, 60000) }));
+  const t = (await env.CONTACTS.get("tpl:trial_welcome", "json")) || {};
+  const out = { ok: true, on: (await cfg(env, "trial_welcome")) === "on", subject: t.subject, html_len: (t.html || "").length };
+  if (b.test) out.test = await trialWelcome(env, { email: String(b.email || "carsonpeters77@gmail.com").toLowerCase(), first_name: b.first_name || "Test", plan: "daily" }, true);
+  return json(out);
 }
 
 // Free-list emails sent today (from /post free, or registered with /free-today for emails sent in the SendX UI).
