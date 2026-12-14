@@ -478,22 +478,23 @@ ${rows.map(([k, v]) => `<tr><td style="color:#777;padding:6px 8px 6px 0;width:90
 // Instant owner alert: a Whop push notification to the company's team (Josh's Whop app).
 // SendX reviews (quarantines) most campaigns, so the email copy can arrive late; this one never waits.
 const WHOP_ALERT_EXP = "exp_5AaApAKbSS9b39";
-async function whopOwnerPush(env, push) {
+const WHOP_BIZ = "biz_Brou7TblrXYkaG";
+async function whopOwnerPush(env, push, target) {
   // Whop only accepts notifications from an App API key (secret WHOP_APP_API_KEY); the company key gets 403.
   const k = (String(env.WHOP_APP_API_KEY || "").match(/apik_[A-Za-z0-9_-]+/) || [])[0] || env.WHOP_API_KEY; // tolerate a pasted "WHOP_API_KEY=..." line
   if (!k) return "no Whop key";
   const r = await fetch("https://api.whop.com/api/v1/notifications", {
     method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
     // Target the admin-only "Tail Josh Alerts" app experience (no product has access): tapping opens the Members page in the Whop app.
-    body: JSON.stringify({ experience_id: (await cfg(env, "alert_exp")) || WHOP_ALERT_EXP, title: push.title, content: push.content }) });
+    body: JSON.stringify({ ...((target || (await cfg(env, "alert_target"))) === "account" ? { account_id: WHOP_BIZ } : { experience_id: (await cfg(env, "alert_exp")) || WHOP_ALERT_EXP }), title: push.title, content: push.content }) });
   const body = (await r.text()).slice(0, 200);
   return r.ok ? `sent ${body}` : `failed ${r.status}: ${body}`;
 }
-async function alertOwner(env, c, kind, only) {
+async function alertOwner(env, c, kind, only, target) {
   const msg = alertContent(c, kind);
   if (!msg) return { email: "skipped" };
   const [push, mail] = await Promise.all([
-    only === "email" ? "skipped" : whopOwnerPush(env, msg.push).catch((e) => `error ${e.message}`),
+    only === "email" ? "skipped" : whopOwnerPush(env, msg.push, target).catch((e) => `error ${e.message}`),
     only === "push" ? { email: "skipped" } : alertEmail(env, c, kind, msg).catch((e) => ({ email: `error ${e.message}` })),
   ]);
   const out = { push, ...mail };
@@ -519,12 +520,12 @@ async function alertTest(req, env) {
     utm_source: "facebook", utm_campaign: "test alert", updated_at: new Date().toISOString(),
     period_end: new Date(Date.now() + 3 * 864e5).toISOString() };
   if (b.preview) return new Response(alertContent(c, b.kind || "lead").html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-  return json({ ok: true, ...(await alertOwner(env, c, b.kind || "lead", b.only)) });
+  return json({ ok: true, ...(await alertOwner(env, b.title ? { ...c, first_name: b.title } : c, b.kind || "lead", b.only, b.target)) });
 }
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
