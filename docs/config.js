@@ -31,6 +31,7 @@ window.TJ_CONFIG = {
   // Tracking IDs. Blank = not loaded.
   metaPixelId: "1617925226753135",
   googleTagId: "", // GA4 "G-XXXX" or Google Ads "AW-XXXX"
+  clarityId: "",   // Microsoft Clarity project ID (heatmaps + session recordings). Blank = not loaded.
 
   // Time picks go out, shown on the page.
   pickTime: "1:00 PM ET",
