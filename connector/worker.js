@@ -647,7 +647,7 @@ function playLine(x) {
   if (/^\d+$/.test(odds)) odds = "+" + odds; // "115" -> "+115"
   const units = clip(x.units, 8).trim().replace(/u(nits?)?$/i, "");
   const time = clip(x.time, 40).trim();
-  return [`${emoji} ${pick}${odds ? ` (${odds})` : ""}`, units ? `${units}u` : "", time].filter(Boolean).join(" · ");
+  return [`${emoji} ${pick}${odds ? ` (${odds})` : ""}`, time].filter(Boolean).join(" · ");
 }
 function chatText(label, play, note, test, tier, lean) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
@@ -862,7 +862,7 @@ d.innerHTML='<button type="button" class="x">remove</button><label>Sport</label>
 d.querySelector(".sp").value=last;d.querySelector(".x").onclick=()=>{if(document.querySelectorAll("#plays .card").length>1){d.remove();pv()}};
 let auto=true;d.querySelector(".sp").onchange=()=>{auto=false};d.querySelector(".pk").addEventListener("input",e=>{if(!auto)return;const g=guess(e.target.value);if(g)d.querySelector(".sp").value=g});d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
-function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
+function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
 $("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"BASIC PLAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Basic and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
