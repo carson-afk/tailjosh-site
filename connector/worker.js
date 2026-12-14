@@ -46,7 +46,7 @@ export default {
       if (url.pathname === "/post" && req.method === "GET") return new Response(POST_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       if (url.pathname === "/post" && req.method === "POST") return await postPlay(req, env);
       if (url.pathname === "/cfg" && req.method === "POST") return await setCfg(req, env);
-      if (url.pathname === "/members" && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      if ((url.pathname === "/members" || url.pathname.startsWith("/members/")) && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
       if (url.pathname === "/members" && req.method === "POST") return await members(req, env);
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
       if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
@@ -484,7 +484,7 @@ async function whopOwnerPush(env, push) {
   if (!k) return "no Whop key";
   const r = await fetch("https://api.whop.com/api/v1/notifications", {
     method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ account_id: (await cfg(env, "alert_biz")) || WHOP_BIZ, title: push.title, content: push.content, rest_path: "/users" }) });
+    body: JSON.stringify({ account_id: (await cfg(env, "alert_biz")) || WHOP_BIZ, title: push.title, content: push.content, rest_path: "/latest" }) });
   return r.ok ? "sent" : `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
 }
 async function alertOwner(env, c, kind, only) {
