@@ -8,6 +8,7 @@ import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
 import { fmt, sale, saleOn, salePrice, useCountdown, withPromo } from "@/lib/sale"
 import { C, attribution, metaIds, track } from "@/lib/track"
+import { startPageTracking } from "@/lib/analytics"
 import { badge, hits, memberHit, money, quotes } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
@@ -21,6 +22,7 @@ export default function App() {
     const t = setTimeout(() => document.getElementById(go)?.scrollIntoView({ block: "start" }), 400)
     return () => clearTimeout(t)
   }, [])
+  useEffect(() => { startPageTracking() }, [])
   return (
     <div className="relative overflow-x-clip">
       <SaleBar />
@@ -102,7 +104,7 @@ function Nav() {
 /* ---------------- hero ---------------- */
 function Hero() {
   return (
-    <section className="grain relative px-5 pb-14 pt-10 sm:pt-16">
+    <section data-sec="hero" className="grain relative px-5 pb-14 pt-10 sm:pt-16">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
@@ -140,6 +142,7 @@ function Hero() {
           <BlurFade delay={0.45}>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <ShimmerButton
+                data-cta="hero_free"
                 onClick={goFree}
                 background="linear-gradient(100deg,#ffc24a,#ff7a2f)"
                 shimmerColor="#fff6d8"
@@ -147,12 +150,12 @@ function Hero() {
               >
                 Get this week's free play
               </ShimmerButton>
-              <a href="#plans" className="flex h-14 items-center justify-center rounded-full border border-white/15 px-7 font-semibold text-white/90 transition hover:bg-white/5">
+              <a href="#plans" data-cta="hero_trial" className="flex h-14 items-center justify-center rounded-full border border-white/15 px-7 font-semibold text-white/90 transition hover:bg-white/5">
                 Start 3-day free trial
               </a>
             </div>
             {saleOn() && (
-              <a href="#plans" className="mt-3 block text-sm text-white/60">
+              <a href="#plans" data-cta="hero_sale" className="mt-3 block text-sm text-white/60">
                 <b className="text-gold">{sale!.name}:</b> {sale!.percentOff}% off your first payment, through Dec 31 →
               </a>
             )}
@@ -233,7 +236,7 @@ function Phone() {
 function Hits() {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <section className="border-y border-white/5 bg-panel px-5 py-16">
+    <section data-sec="wins" className="border-y border-white/5 bg-panel px-5 py-16">
       <div className="mx-auto max-w-6xl">
         <SectionHead kicker="Receipts" title="Some recent wins" sub="Real slips, straight from my Polymarket and sportsbook history." />
       </div>
@@ -288,7 +291,7 @@ function HowItWorks() {
     { n: "03", t: "Tail it", d: "Bet it wherever it's legal for you, or don't. Cancel anytime in a couple of taps." },
   ]
   return (
-    <section className="px-5 py-16">
+    <section data-sec="how" className="px-5 py-16">
       <div className="mx-auto max-w-6xl">
         <SectionHead kicker="How it works" title="One notification. That's the whole thing." />
         <div className="mt-8 grid gap-3 md:grid-cols-3">
@@ -314,7 +317,7 @@ function Plans() {
   const on = saleOn()
   const onCheckout = (k: string) => () => { if (C.checkout?.[k]) track("InitiateCheckout", { content_name: k }) }
   return (
-    <section id="plans" className="scroll-mt-16 border-y border-white/5 bg-panel px-5 py-16">
+    <section id="plans" data-sec="plans" className="scroll-mt-16 border-y border-white/5 bg-panel px-5 py-16">
       <div className="mx-auto max-w-4xl">
         <SectionHead kicker="Plans" title="Pick your plan" sub={on ? `${sale!.name}: ${sale!.percentOff}% off your first payment on every plan, through Dec 31. Every plan still starts with a 3-day free trial.` : "Every plan starts with a 3-day free trial. Cancel before it ends and you pay nothing."} />
         <div className="mt-8 grid gap-4 md:grid-cols-2">
@@ -399,7 +402,7 @@ function PlanCard(p: { name: string; price: string; was?: string; per: string; i
 /* ---------------- testimonials (real customers, with permission) ---------------- */
 function Testimonials() {
   return (
-    <section className="relative overflow-hidden px-5 py-16">
+    <section data-sec="reviews" className="relative overflow-hidden px-5 py-16">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_50%_at_50%_0%,rgba(255,194,74,.16),transparent_70%)]" />
       <div className="relative mx-auto max-w-6xl">
         <SectionHead kicker="From people who tail" title="Don't take my word for it" />
@@ -475,7 +478,7 @@ function FreePlay() {
 
   const input = "mt-1.5 block w-full rounded-xl border border-white/10 bg-panel2 px-4 py-3.5 text-base text-white placeholder:text-white/30 outline-none transition focus:border-gold/60 focus:ring-4 focus:ring-gold/10"
   return (
-    <section id="free" className="scroll-mt-16 px-5 py-16">
+    <section id="free" data-sec="free_form" className="scroll-mt-16 px-5 py-16">
       <div className="relative mx-auto max-w-lg overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-panel2 to-panel p-6 sm:p-8">
         <BorderBeam size={160} duration={9} colorFrom="#ffc24a" colorTo="#ff7a2f" />
         <AnimatePresence mode="wait">
@@ -509,7 +512,7 @@ function FreePlay() {
                 <a href={withPromo(C.checkout?.daily) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "daily", from: "free-signup" })} className="mt-4 flex h-12 items-center justify-center rounded-full bg-white font-bold text-black">Get today's play: 3 days free</a>
                 <p className="mt-2 text-xs text-white/45">{saleOn() ? `Then ${fmt(salePrice(30))} for your first month, then $30/month.` : "Then $30/month."} Cancel anytime before it renews.</p>
               </div>
-              <a href={FREE_JOIN} className="mt-6 inline-flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-base font-semibold text-black">Join free in the app (no card)</a>
+              <a href={FREE_JOIN} data-cta="free_join_app" className="mt-6 inline-flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-base font-semibold text-black">Join free in the app (no card)</a>
               <p className="mt-2 text-xs text-white/45">{left > 0 ? `Taking you there in ${left}…` : "Opening Whop…"} Use this same email.</p>
               <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/30 bg-white/[0.03] p-5 text-left">
                 <p className="font-semibold">📲 Get it as a phone notification too (free)</p>
@@ -542,7 +545,7 @@ function Faq() {
   ]
   const [open, setOpen] = useState<number | null>(0)
   return (
-    <section className="px-5 pb-20 pt-4">
+    <section data-sec="faq" className="px-5 pb-20 pt-4">
       <div className="mx-auto max-w-2xl">
         <SectionHead kicker="FAQ" title="Questions" />
         <div className="mt-6 divide-y divide-white/10 border-y border-white/10">
@@ -598,7 +601,7 @@ function StickyCta() {
       {show && (
         <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-ink/90 px-4 pt-3 backdrop-blur-xl md:hidden" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
-          <button onClick={goFree} className="w-full rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black">Get this week's free play</button>
+          <button data-cta="sticky_free" onClick={goFree} className="w-full rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black">Get this week's free play</button>
         </motion.div>
       )}
     </AnimatePresence>

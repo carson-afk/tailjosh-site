@@ -6,6 +6,7 @@ type Cfg = {
   recordUrl?: string
   metaPixelId?: string
   googleTagId?: string
+  clarityId?: string
   pickTime?: string
   receipts?: { src: string; caption?: string }[]
   testimonials?: { name: string; text?: string; detail?: string; video?: string }[]
@@ -49,7 +50,9 @@ export function metaIds() {
   const event_id = (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)
   let fbc = cookie("_fbc")
   if (!fbc) { try { const id = sessionStorage.getItem("tj_fbclid"); if (id) fbc = "fb.1." + Date.now() + "." + id } catch { /* */ } }
-  return { event_id, fbp: cookie("_fbp"), fbc }
+  let vid = ""
+  try { vid = localStorage.getItem("tj_vid") || "" } catch { /* */ }
+  return { event_id, fbp: cookie("_fbp"), fbc, vid }
 }
 export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, string> = {}, eventID?: string) {
   const full: Record<string, string | number> = { ...data }
@@ -58,6 +61,8 @@ export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, str
   }
   if (w.fbq) eventID ? w.fbq("track", evt, full, { eventID }) : w.fbq("track", evt, full)
   if (w.gtag) w.gtag("event", evt === "Lead" ? "generate_lead" : "begin_checkout", full)
+  // Our own funnel analytics (src/lib/analytics.ts).
+  if (w.tjEv) evt === "Lead" ? w.tjEv("lead", data.content_name || "free_play") : w.tjEv("plan_click", data.from ? data.content_name + ":" + data.from : data.content_name)
 }
 
 // Carry the ad's UTM tags onto Whop checkout links, so Whop shows which ad brought each sale.

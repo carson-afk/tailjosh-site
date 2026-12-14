@@ -8,6 +8,7 @@
 // 5) GET  /post                  -> Josh's "post a play" page (bookmark it on your phone)
 //    POST /post                  -> one play goes to the Whop chat (phone alert) AND a SendX email
 //                                   to the right segment: daily = all paid (Play of the day + Premium), premium = Premium only
+// 8) POST /t, GET/POST /stats      -> funnel analytics + Josh's numbers dashboard (see "Funnel analytics" below)
 // 7) GET  /members              -> Josh's private list of every lead and member (admin key on the page)
 //    POST /members {key}          -> the data for that page, from KV
 // 6) POST /cfg                   -> admin-only: save a setting in KV (Whop chat webhook URLs, SendX ids)
@@ -26,7 +27,7 @@
 //   SENDX_API_KEY* (email platform; SendX workflows start from segments/tags),
 //   SUBTEXT_API_KEY*, SUBTEXT_API_BASE (once Subtext gives API access)
 //   (* = add as an encrypted secret)
-// KV namespace binding: CONTACTS
+// KV namespace binding: CONTACTS. D1 database binding: DB (funnel analytics). Optional secret META_ADS_TOKEN (ads_read) adds spend per ad.
 // ============================================================
 
 const ALLOWED_ORIGINS = ["https://tailjosh.com", "https://www.tailjosh.com"];
@@ -39,7 +40,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: url.pathname === "/cfg" ? OPEN_CORS : cors });
     try {
       if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors, ctx);
-      if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env);
+      if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env, ctx);
       if (url.pathname === "/export" && req.method === "GET") return await exportCsv(url, env);
       if (url.pathname === "/resync" && req.method === "POST") return await resync(url, env);
       if (url.pathname === "/post" && req.method === "GET") return new Response(POST_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -52,12 +53,21 @@ export default {
       if (url.pathname === "/catchup-test" && req.method === "POST") return await catchupTest(req, env);
       if (url.pathname === "/free-today" && req.method === "POST") return await freeToday(req, env);
       if (url.pathname === "/free-catchup-test" && req.method === "POST") return await freeCatchupTest(req, env);
+      if (url.pathname === "/t" && req.method === "POST") return await collect(req, env);
+      if (url.pathname === "/stats" && req.method === "GET") return new Response(STATS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      if (url.pathname === "/stats" && req.method === "POST") return await stats(req, env);
+      if (url.pathname === "/stats-backfill" && req.method === "POST") return await statsBackfill(req, env);
+      if (url.pathname === "/readout-test" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); await dailyReadout(env); return json({ ok: true }); }
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
       console.error("TJ error", e && e.stack || e);
       return json({ error: "server error" }, 500, cors);
     }
+  },
+  // Cron trigger (Cloudflare > Worker > Settings > Triggers): daily "what's working" email to Josh.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(dailyReadout(env).catch((e) => console.error("readout", e)));
   },
 };
 
@@ -99,6 +109,10 @@ async function lead(req, env, cors, ctx) {
     utm_content: clip(f.utm_content, 100) || prev.utm_content || "",
     utm_term: clip(f.utm_term, 100) || prev.utm_term || "",
     fbclid: clip(f.fbclid, 400) || prev.fbclid || "",
+    // Analytics: the browser's visitor id (ties this signup to the ad/visit) + Meta ids for later server events.
+    vid: prev.vid || clip(f.vid, 64) || "",
+    fbp: clip(f.fbp, 200) || prev.fbp || "",
+    fbc: clip(f.fbc, 500) || prev.fbc || "",
     // A free-play signup never downgrades a paying member.
     plan: prev.plan || "free",
     status: prev.status || "lead",
@@ -110,6 +124,8 @@ async function lead(req, env, cors, ctx) {
   // Tell Meta about the signup from the server too, so ad blockers can't hide it.
   const capi = metaCapiLead(env, req, f, c).catch((e) => console.error("meta capi", e));
   if (ctx && ctx.waitUntil) ctx.waitUntil(capi); else await capi;
+  const conv = recordConv(env, "lead", c, "free", 0, clip(f.vid, 64) || c.vid, "form").catch((e) => console.error("conv lead", e));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(conv); else await conv;
   await syncAll(env, c, isNew ? "lead" : null);
   if (isNew) {
     const a = alertOwner(env, c, "lead").catch((e) => console.error("alert", e));
@@ -164,7 +180,7 @@ async function sha256(s) {
 }
 
 // ---------------- Whop webhooks ----------------
-async function whop(req, env) {
+async function whop(req, env, ctx) {
   const body = await req.text();
   if (!(await verifyWhop(req, body, env.WHOP_WEBHOOK_SECRET))) return json({ error: "bad signature" }, 401);
   const evt = JSON.parse(body);
@@ -220,6 +236,11 @@ async function whop(req, env) {
   };
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
+  // Analytics: credit the trial / payment / cancel to the ad that brought them, and tell Meta (StartTrial, Purchase).
+  if (changed) {
+    const fx = whopFunnel(env, c, prev, m).catch((e) => console.error("funnel", e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(fx); else await fx;
+  }
   // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
@@ -556,7 +577,7 @@ function playLine(x) {
 }
 function chatText(label, play, note, test, tier, lean) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
-  const upsell = tier === "free" ? "\n\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans" : "";
+  const upsell = tier === "free" ? "\n\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop" : "";
   const notes = lean ? `${play ? "\n\n" : ""}📝 JOSH'S NOTES (a lean, not a play)\n${lean}` : "";
   const head = play ? label.toUpperCase() : "📝 JOSH'S NOTES (a lean, not a play)";
   return `${test ? "TEST (ignore) · " : ""}${head} · ${day}\n\n${play || ""}${play && note ? `\n\nWhy: ${note}` : ""}${play ? notes : lean}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
@@ -721,7 +742,7 @@ function playEmail(label, play, note, when, tier, lean) {
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
     : `<b>Get it as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything.`;
   const upsell = tier === "free"
-    ? `<p ${p}>Want a play like this every day? Play of the day and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/#plans">See the plans</a>.</p>` : "";
+    ? `<p ${p}>Want a play like this every day? Play of the day and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/?go=plans&utm_source=email&utm_medium=email&utm_campaign=free_play_email">See the plans</a>.</p>` : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
@@ -769,7 +790,7 @@ let auto=true;d.querySelector(".sp").onchange=()=>{auto=false};d.querySelector("
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
 function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
-$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/#plans":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
@@ -813,3 +834,406 @@ return'<div class="card"><div class="top"><div><div class="nm">'+esc(m.name||"(n
 async function load(){$("out").textContent="Loading...";try{const r=await fetch("/members",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value})});const j=await r.json();
 if(j.error){$("out").textContent=j.error;return}try{localStorage.setItem("tjkey",$("key").value)}catch(e){}all=j.members;$("login").hidden=true;$("app").hidden=false;$("out").textContent="";draw()}catch(e){$("out").textContent="Network error, try again."}}
 $("go").onclick=load;$("q").oninput=draw;try{const k=localStorage.getItem("tjkey");if(k){$("key").value=k;load()}}catch(e){}}</script></body></html>`;
+
+// ============================================================
+// Funnel analytics (Cloudflare D1 database, binding DB)
+//
+//   POST /t                    <- tailjosh.com beacons: visit, section seen, scroll depth, clicks, plan clicks
+//   GET  /stats                -> Josh's phone dashboard (admin key on the page, same as /members)
+//   POST /stats {key, range}   -> the numbers for it
+//   cron (daily)               -> "what's working" email readout to Josh
+//
+// Every visitor gets a random id (tj_vid) in their browser. The first ad that brought them
+// (utm_*) is kept on that id. Signups (/lead) carry the id; Whop trials/payments are matched by
+// email, or by the /welcome page Whop sends them to right after checkout (same browser).
+// So each lead, trial and payment is credited to an ad, a source, or an email.
+// ============================================================
+let schemaReady = false;
+async function adb(env) {
+  if (!env.DB) return null;
+  if (!schemaReady) {
+    await env.DB.batch([
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first_ts INTEGER, last_ts INTEGER, sessions INTEGER DEFAULT 1,
+        src TEXT, med TEXT, camp TEXT, ad TEXT, term TEXT, ref TEXT, landing TEXT, go TEXT, device TEXT, app TEXT, country TEXT, region TEXT,
+        email TEXT, fbp TEXT, fbc TEXT, ua TEXT, ip TEXT)`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS events (ts INTEGER, vid TEXT, sid TEXT, t TEXT, n TEXT, v INTEGER)`),
+      env.DB.prepare(`CREATE INDEX IF NOT EXISTS ev_ts ON events (ts)`),
+      env.DB.prepare(`CREATE INDEX IF NOT EXISTS ev_t ON events (t, ts)`),
+      env.DB.prepare(`CREATE INDEX IF NOT EXISTS vis_first ON visitors (first_ts)`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS convs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, kind TEXT, email TEXT, plan TEXT,
+        value REAL, vid TEXT, src TEXT, med TEXT, camp TEXT, ad TEXT, matched TEXT, UNIQUE (kind, email, plan))`),
+    ]);
+    schemaReady = true;
+  }
+  return env.DB;
+}
+const BOT_UA = /bot|crawl|spider|preview|facebookexternalhit|headless|lighthouse|python|curl|wget/i;
+function refHost(ref) {
+  try {
+    const h = new URL(ref).hostname.replace(/^www\./, "");
+    if (!h || h.endsWith("tailjosh.com")) return "";
+    if (/facebook\.com$|fb\.com$/.test(h)) return "facebook";
+    if (/instagram\.com$/.test(h)) return "instagram";
+    if (/google\./.test(h)) return "google";
+    if (/youtube\.com$/.test(h)) return "youtube";
+    if (/whop\.com$/.test(h)) return "whop";
+    return h;
+  } catch { return ""; }
+}
+function deviceOf(ua) {
+  const d = /iPhone|iPad|iPod/i.test(ua) ? "iPhone" : /Android/i.test(ua) ? "Android" : "Computer";
+  const app = /Instagram/i.test(ua) ? "Instagram app" : /FBAN|FBAV|FB_IAB/i.test(ua) ? "Facebook app" : "Browser";
+  return [d, app];
+}
+
+// POST /t (text/plain JSON via sendBeacon, so no CORS preflight)
+async function collect(req, env) {
+  const ok = new Response(null, { status: 204, headers: corsHeaders(req) });
+  const D = await adb(env);
+  const ua = req.headers.get("user-agent") || "";
+  if (!D || BOT_UA.test(ua)) return ok;
+  let b;
+  try { b = JSON.parse(await req.text()); } catch { return ok; }
+  const vid = clip(b.vid, 64);
+  if (!vid || !Array.isArray(b.events) || !b.events.length) return ok;
+  const now = Date.now();
+  const [device, app] = deviceOf(ua);
+  const src = clip(b.utm_source, 60).toLowerCase() || refHost(b.ref) || "direct";
+  const cf = req.cf || {};
+  const isVisit = b.events.some((e) => e && e.t === "visit") ? 1 : 0;
+  await D.prepare(`INSERT INTO visitors (vid, first_ts, last_ts, sessions, src, med, camp, ad, term, ref, landing, go, device, app, country, region, ua, ip)
+    VALUES (?1, ?2, ?2, 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+    ON CONFLICT (vid) DO UPDATE SET last_ts = ?2, sessions = sessions + ?17,
+      src = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?3 ELSE visitors.src END,
+      med = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?4 ELSE visitors.med END,
+      ad = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?6 ELSE visitors.ad END,
+      term = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?7 ELSE visitors.term END,
+      camp = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?5 ELSE visitors.camp END`)
+    .bind(vid, now, src, clip(b.utm_medium, 60), clip(b.utm_campaign, 120), clip(b.utm_content, 120), clip(b.utm_term, 120),
+      clip(b.ref, 300), clip(b.page, 300), clip(b.go, 20), device, app, String(cf.country || ""), String(cf.regionCode || ""),
+      clip(ua, 400), req.headers.get("cf-connecting-ip") || "", isVisit).run();
+  const evs = b.events.slice(0, 60).filter((e) => e && typeof e.t === "string");
+  await D.batch(evs.map((e) => D.prepare(`INSERT INTO events (ts, vid, sid, t, n, v) VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(now, vid, clip(b.sid, 64), clip(e.t, 30), clip(e.n, 60), Number.isFinite(e.v) ? Math.min(Math.round(e.v), 86400) : null)));
+  // Back from a Whop checkout: link this browser to the trial Whop already told us about (if any).
+  const ret = evs.find((e) => e.t === "checkout_return");
+  if (ret) await linkReturn(env, D, vid, String(ret.n || "").split(":")[0], now).catch((e) => console.error("linkReturn", e));
+  return ok;
+}
+
+async function visitorAttr(D, vid) {
+  if (!D || !vid) return null;
+  return await D.prepare(`SELECT * FROM visitors WHERE vid = ?`).bind(vid).first();
+}
+// Record a lead / trial / paid / cancel, credited to the visitor's first ad (or the contact's saved UTMs).
+async function recordConv(env, kind, c, plan, value, vid, matched) {
+  const D = await adb(env);
+  if (!D) return;
+  const v = await visitorAttr(D, vid);
+  const a = v && (v.camp || v.src !== "direct" || !c.utm_source)
+    ? { src: v.src, med: v.med, camp: v.camp, ad: v.ad }
+    : { src: (c.utm_source || "direct").toLowerCase(), med: c.utm_medium || "", camp: c.utm_campaign || "", ad: c.utm_content || "" };
+  await D.prepare(`INSERT OR IGNORE INTO convs (ts, kind, email, plan, value, vid, src, med, camp, ad, matched) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(Date.now(), kind, c.email, plan, value || 0, vid || "", a.src, a.med, a.camp, a.ad, matched || "").run();
+  if (vid) await D.prepare(`UPDATE visitors SET email = ? WHERE vid = ? AND (email IS NULL OR email = '')`).bind(c.email, vid).run();
+}
+// Whop told us about a trial but we didn't know the browser yet: find who just came back from checkout
+// (or clicked that plan) in the last 2 hours and isn't already someone else.
+async function findCheckoutVisitor(D, plan, email) {
+  const since = Date.now() - 2 * 3600e3;
+  const like = plan === "premium" ? "premium%" : "daily%";
+  for (const [t, how] of [["checkout_return", "return"], ["plan_click", "click"]]) {
+    const r = await D.prepare(`SELECT e.vid FROM events e JOIN visitors v ON v.vid = e.vid
+      WHERE e.t = ? AND e.n LIKE ? AND e.ts >= ? AND (v.email IS NULL OR v.email = '' OR v.email = ?)
+      ORDER BY e.ts DESC LIMIT 1`).bind(t, like, since, email).first();
+    if (r && r.vid) return [r.vid, how];
+  }
+  return ["", "none"];
+}
+async function linkReturn(env, D, vid, plan, now) {
+  const conv = await D.prepare(`SELECT id, email FROM convs WHERE kind = 'trial' AND plan = ? AND ts >= ? AND (vid = '' OR vid IS NULL) ORDER BY ts DESC LIMIT 1`)
+    .bind(plan, now - 2 * 3600e3).first();
+  if (!conv) return;
+  const v = await visitorAttr(D, vid);
+  if (!v || (v.email && v.email !== conv.email)) return;
+  await D.prepare(`UPDATE convs SET vid = ?, src = ?, med = ?, camp = ?, ad = ?, matched = 'return' WHERE email = ? AND plan = ? AND (vid = '' OR vid IS NULL)`)
+    .bind(vid, v.src, v.med, v.camp, v.ad, conv.email, plan).run();
+  await D.prepare(`UPDATE visitors SET email = ? WHERE vid = ?`).bind(conv.email, vid).run();
+  const c = await getContact(env, conv.email);
+  if (c && !c.vid) { c.vid = vid; await putContact(env, c); }
+}
+
+// Called from the Whop webhook after a status change.
+const PLAN_PRICE = { daily: 30, premium: 49.99, premium_annual: 349 };
+async function whopFunnel(env, c, prev, m) {
+  const D = await adb(env);
+  const PAID = ["trial", "active"];
+  const samePlanBefore = prev.plan === c.plan;
+  const price = c.plan === "premium" && c.billing === "annual" ? PLAN_PRICE.premium_annual : PLAN_PRICE[c.plan] || 0;
+  let kind = null, value = 0;
+  if (c.status === "trial" && !(samePlanBefore && PAID.includes(prev.status))) { kind = "trial"; value = 0; }
+  else if (c.status === "active" && !(samePlanBefore && prev.status === "active")) {
+    kind = "paid"; value = m && m.promo_code_id ? Math.round(price * 50) / 100 : price; // XMAS50 = half the first payment
+  } else if (c.status === "canceled" && prev.status !== "canceled") kind = "cancel";
+  if (!kind) return null;
+  let vid = c.vid || "", how = vid ? "email" : "none";
+  if (!vid && D && kind === "trial") {
+    // Give the /welcome page a moment to report back first (it usually loads a few seconds after checkout).
+    await new Promise((r) => setTimeout(r, 12000));
+    [vid, how] = await findCheckoutVisitor(D, c.plan, c.email);
+    if (vid) { const fresh = (await getContact(env, c.email)) || c; fresh.vid = vid; await putContact(env, fresh); }
+  }
+  await recordConv(env, kind, c, c.plan, value, vid, how);
+  if (kind === "trial" || kind === "paid") {
+    const v = await visitorAttr(D, vid);
+    await metaCapiEvent(env, {
+      name: kind === "trial" ? "StartTrial" : "Purchase",
+      event_id: kind === "trial" ? (vid ? `st-${vid}-${c.plan}` : `st-${m && m.id || c.email}`) : `pu-${m && m.id || c.email}-${c.plan}`,
+      email: c.email, phone: c.phone, first_name: c.first_name,
+      ip: v && v.ip, ua: v && v.ua, fbp: c.fbp || (v && v.fbp), fbc: c.fbc || (v && v.fbc) || (c.fbclid ? `fb.1.${Date.now()}.${c.fbclid}` : ""),
+      url: "https://tailjosh.com/welcome/",
+      custom: kind === "trial" ? { value: price, currency: "USD", predicted_ltv: price * 3, content_name: c.plan } : { value, currency: "USD", content_name: c.plan },
+    }).catch((e) => console.error("capi " + kind, e));
+  }
+  return kind;
+}
+async function metaCapiEvent(env, o) {
+  if (!env.META_CAPI_TOKEN) return;
+  const pixel = env.META_PIXEL_ID || "1617925226753135";
+  const user_data = { em: [await sha256(o.email)], external_id: [await sha256(o.email)] };
+  if (o.phone) user_data.ph = [await sha256(String(o.phone).replace(/\D/g, ""))];
+  if (o.first_name) user_data.fn = [await sha256(String(o.first_name).toLowerCase())];
+  if (o.ip) user_data.client_ip_address = o.ip;
+  if (o.ua) user_data.client_user_agent = o.ua;
+  if (o.fbp) user_data.fbp = o.fbp;
+  if (o.fbc) user_data.fbc = o.fbc;
+  const event = { event_name: o.name, event_time: Math.floor(Date.now() / 1000), action_source: "website",
+    event_source_url: o.url, user_data, custom_data: o.custom, event_id: o.event_id };
+  const body = { data: [event], access_token: env.META_CAPI_TOKEN };
+  if (env.META_TEST_EVENT_CODE) body.test_event_code = env.META_TEST_EVENT_CODE;
+  const r = await fetch(`https://graph.facebook.com/${env.META_API_VERSION || "v26.0"}/${pixel}/events`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`capi ${r.status} ${await r.text()}`);
+}
+
+// ---------------- Stats ----------------
+// Day boundaries in Pacific time (Josh's time zone).
+function ptMidnight(daysAgo = 0) {
+  const now = new Date();
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const offset = now.getTime() - pt.getTime();
+  pt.setHours(0, 0, 0, 0);
+  return pt.getTime() + offset - daysAgo * 864e5;
+}
+function ptDay(ts) { return new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); }
+const SECTIONS = ["hero", "wins", "reviews", "free_form", "how", "plans", "faq"];
+
+async function computeStats(env, from, to) {
+  const D = await adb(env);
+  if (!D) return { error: "Analytics database not connected yet." };
+  const [vis, evs, convs, spend] = await Promise.all([
+    D.prepare(`SELECT vid, first_ts, src, med, camp, ad, go, device, app, country FROM visitors WHERE first_ts >= ? AND first_ts < ?`).bind(from, to).all(),
+    D.prepare(`SELECT ts, vid, t, n, v FROM events WHERE ts >= ? AND ts < ? AND t IN ('section','scroll','plan_click','cta','time','view','visit')`).bind(from, to).all(),
+    D.prepare(`SELECT ts, kind, email, plan, value, src, med, camp, ad, matched FROM convs WHERE ts >= ? AND ts < ? ORDER BY ts DESC`).bind(from, to).all(),
+    metaSpend(env, from, to).catch((e) => ({ error: String(e.message || e) })),
+  ]);
+  const keyOf = (r) => r.ad || r.camp || (r.src === "direct" ? "Direct / unknown" : r.src);
+  const srcOf = (r) => (r.med === "email" || r.src === "email" ? "email" : r.src || "direct");
+  const byVid = new Map();
+  for (const v of vis.results) byVid.set(v.vid, { ...v, secs: new Set(), scroll: 0, time: 0, plan: false, ctas: 0 });
+  const allVid = new Map(); // events from returning visitors too (for section/CTA totals)
+  const ctas = {}, planClicks = {};
+  for (const e of evs.results) {
+    const p = byVid.get(e.vid);
+    if (e.t === "cta") ctas[e.n] = (ctas[e.n] || 0) + 1;
+    if (e.t === "plan_click") planClicks[e.n] = (planClicks[e.n] || 0) + 1;
+    if (!p) { allVid.set(e.vid, 1); continue; }
+    if (e.t === "section") p.secs.add(e.n);
+    if (e.t === "scroll") p.scroll = Math.max(p.scroll, Number(e.n) || 0);
+    if (e.t === "time") p.time += e.v || 0;
+    if (e.t === "plan_click") p.plan = true;
+  }
+  const blank = () => ({ visitors: 0, engaged: 0, saw_plans: 0, plan_clicks: 0, leads: 0, trials: 0, paid: 0, revenue: 0, cancels: 0, time: 0 });
+  const rows = new Map(), srcs = new Map(), devs = new Map(), lands = new Map();
+  const add = (m, k) => { if (!m.has(k)) m.set(k, blank()); return m.get(k); };
+  const secReach = Object.fromEntries(SECTIONS.map((s) => [s, 0]));
+  const scrollDist = { 25: 0, 50: 0, 75: 0, 90: 0 };
+  const T = blank();
+  for (const p of byVid.values()) {
+    const engaged = p.scroll >= 50 || p.time >= 20 || p.secs.size >= 3;
+    for (const r of [T, add(rows, keyOf(p)), add(srcs, srcOf(p)), add(devs, `${p.device} · ${p.app}`), add(lands, p.go ? `?go=${p.go}` : "Top of page")]) {
+      r.visitors++; if (engaged) r.engaged++; if (p.secs.has("plans")) r.saw_plans++; if (p.plan) r.plan_clicks++; r.time += p.time;
+    }
+    p.secs.forEach((s) => { if (s in secReach) secReach[s]++; });
+    for (const m of [25, 50, 75, 90]) if (p.scroll >= m) scrollDist[m]++;
+  }
+  const K = { lead: "leads", trial: "trials", paid: "paid", cancel: "cancels" };
+  for (const c of convs.results) {
+    for (const r of [T, add(rows, keyOf(c)), add(srcs, srcOf(c))]) { r[K[c.kind]]++; if (c.kind === "paid") r.revenue += c.value || 0; }
+  }
+  // Spend per ad from Meta (optional; needs META_ADS_TOKEN). Matched to utm_content = ad name.
+  if (spend && spend.ads) for (const s of spend.ads) { const r = rows.get(s.ad) || add(rows, s.ad); r.spend = (r.spend || 0) + s.spend; r.link_clicks = (r.link_clicks || 0) + s.clicks; }
+  if (spend && spend.total != null) T.spend = spend.total;
+  const days = new Map();
+  for (const v of vis.results) { const d = ptDay(v.first_ts); add(days, d).visitors++; }
+  for (const c of convs.results) { const d = add(days, ptDay(c.ts)); d[K[c.kind]]++; }
+  const list = (m) => [...m.entries()].map(([k, r]) => ({ key: k, ...r })).sort((a, z) => z.visitors + z.leads * 5 + z.trials * 20 - (a.visitors + a.leads * 5 + a.trials * 20));
+  const mask = (e) => { const [u, d] = String(e).split("@"); return (u || "").slice(0, 2) + "***@" + (d || ""); };
+  return {
+    from, to, totals: T, byAd: list(rows), bySource: list(srcs), byDevice: list(devs), byLanding: list(lands),
+    sections: SECTIONS.map((s) => ({ key: s, visitors: secReach[s] })), scroll: scrollDist, ctas, planClicks,
+    daily: [...days.entries()].sort().map(([d, r]) => ({ day: d, ...r })),
+    recent: convs.results.slice(0, 25).map((c) => ({ ts: c.ts, kind: c.kind, plan: c.plan, value: c.value, who: mask(c.email), from: keyOf(c), how: c.matched })),
+    spendNote: spend && spend.error ? spend.error : spend && spend.ads ? "" : "Ad spend not connected (add META_ADS_TOKEN).",
+    readout: readout(list(rows), T),
+  };
+}
+
+// Plain-English winners and losers. Only judges an ad once it has enough visitors to mean something.
+function readout(rows, T) {
+  const out = [];
+  const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+  const rated = rows.filter((r) => r.visitors >= 25 && r.key !== "Direct / unknown");
+  const lr = (r) => (r.leads + r.trials * 2) / r.visitors;
+  if (T.visitors) out.push(`${T.visitors} new visitors -> ${T.leads} free signups (${pct(T.leads, T.visitors)}%), ${T.trials} trials, ${T.paid} paid.`);
+  if (rated.length >= 2) {
+    const s = [...rated].sort((a, z) => lr(z) - lr(a));
+    const best = s[0], worst = s[s.length - 1];
+    out.push(`WINNER: "${best.key}" turns ${pct(best.leads, best.visitors)}% of visitors into signups (${best.leads} signups, ${best.trials} trials from ${best.visitors} visitors).`);
+    if (lr(worst) < lr(best) * 0.6) out.push(`LOSER: "${worst.key}" only ${pct(worst.leads, worst.visitors)}% (${worst.leads} signups from ${worst.visitors} visitors). Consider pausing it or changing the hook.`);
+    const cpl = rated.filter((r) => r.spend && r.leads).map((r) => ({ k: r.key, v: r.spend / r.leads })).sort((a, z) => a.v - z.v);
+    if (cpl.length >= 2) out.push(`Cheapest signup: "${cpl[0].k}" at $${cpl[0].v.toFixed(2)}; most expensive: "${cpl[cpl.length - 1].k}" at $${cpl[cpl.length - 1].v.toFixed(2)}.`);
+  } else if (T.visitors) out.push("Not enough visitors per ad yet to call a winner (needs 25+ each).");
+  if (T.visitors >= 20) {
+    if (T.saw_plans / T.visitors < 0.3) out.push(`Only ${pct(T.saw_plans, T.visitors)}% of visitors scroll down to the plans. The page above them is where people drop.`);
+    if (T.saw_plans >= 10 && T.plan_clicks / T.saw_plans < 0.1) out.push(`${pct(T.plan_clicks, T.saw_plans)}% of people who see the plans click one. The plans/price block may need work.`);
+  }
+  return out;
+}
+
+// Optional: spend per ad from the Meta Marketing API (secret META_ADS_TOKEN with ads_read).
+async function metaSpend(env, from, to) {
+  if (!env.META_ADS_TOKEN) return null;
+  const act = env.META_AD_ACCOUNT || "act_1723593526103174";
+  const d = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); // ad account is in ET
+  const u = new URL(`https://graph.facebook.com/${env.META_API_VERSION || "v26.0"}/${act}/insights`);
+  u.searchParams.set("level", "ad");
+  u.searchParams.set("fields", "ad_name,spend,inline_link_clicks");
+  u.searchParams.set("time_range", JSON.stringify({ since: d(from), until: d(to - 1) }));
+  u.searchParams.set("limit", "200");
+  u.searchParams.set("access_token", env.META_ADS_TOKEN);
+  const r = await fetch(u);
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || `meta ${r.status}`);
+  const ads = (j.data || []).map((x) => ({ ad: x.ad_name, spend: Number(x.spend) || 0, clicks: Number(x.inline_link_clicks) || 0 }));
+  return { ads, total: ads.reduce((s, a) => s + a.spend, 0) };
+}
+
+async function stats(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
+  const now = Date.now();
+  const R = { today: [ptMidnight(0), now], yesterday: [ptMidnight(1), ptMidnight(0)], "7d": [ptMidnight(6), now], "30d": [ptMidnight(29), now], all: [0, now] };
+  const [from, to] = R[b.range] || R["7d"];
+  return json({ ok: true, range: b.range || "7d", ...(await computeStats(env, from, to)) });
+}
+
+// POST /stats-backfill {key}: add every contact saved before analytics existed (leads/trials/paid with their UTMs).
+async function statsBackfill(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
+  const D = await adb(env);
+  if (!D) return json({ error: "no DB" }, 500);
+  let cursor, n = 0;
+  do {
+    const page = await env.CONTACTS.list({ prefix: "c:", cursor });
+    for (const k of page.keys) {
+      const c = await env.CONTACTS.get(k.name, "json");
+      if (!c || !c.email) continue;
+      const a = [Date.parse(c.created_at) || Date.now(), c.email, (c.utm_source || "direct").toLowerCase(), c.utm_medium || "", c.utm_campaign || "", c.utm_content || ""];
+      const ins = (kind, plan, ts, value) => D.prepare(`INSERT OR IGNORE INTO convs (ts, kind, email, plan, value, vid, src, med, camp, ad, matched) VALUES (?,?,?,?,?,'',?,?,?,?,'backfill')`)
+        .bind(ts, kind, c.email, plan, value, a[2], a[3], a[4], a[5]);
+      const q = [];
+      if (c.plan === "free" || c.utm_source || c.status === "lead") q.push(ins("lead", "free", a[0], 0));
+      const upd = Date.parse(c.updated_at) || a[0];
+      if (c.plan !== "free" && ["trial", "active", "past_due", "canceled"].includes(c.status)) q.push(ins("trial", c.plan, upd, 0));
+      if (c.plan !== "free" && c.status === "active") q.push(ins("paid", c.plan, upd, c.plan === "premium" ? (c.billing === "annual" ? 349 : 49.99) : 30));
+      if (c.plan !== "free" && c.status === "canceled") q.push(ins("cancel", c.plan, upd, 0));
+      if (q.length) { await D.batch(q); n++; }
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return json({ ok: true, contacts: n });
+}
+
+// Daily email to Josh: yesterday + last 7 days, winners and losers (cron trigger, 7 AM PT).
+async function dailyReadout(env) {
+  const y = await computeStats(env, ptMidnight(1), ptMidnight(0));
+  const w = await computeStats(env, ptMidnight(7), ptMidnight(0));
+  if (y.error) return;
+  const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "-");
+  const table = (rows) => `<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:#777;text-align:left"><th style="padding:4px">Ad / source</th><th>Visits</th><th>Signups</th><th>Trials</th><th>Paid</th><th>Signup %</th>${rows.some((r) => r.spend) ? "<th>Cost/signup</th>" : ""}</tr>${rows.slice(0, 10).map((r) => `<tr style="border-top:1px solid #eee"><td style="padding:6px 4px">${esc(r.key)}</td><td>${r.visitors}</td><td>${r.leads}</td><td>${r.trials}</td><td>${r.paid}</td><td>${pct(r.leads, r.visitors)}</td>${rows.some((x) => x.spend) ? `<td>${r.spend && r.leads ? "$" + (r.spend / r.leads).toFixed(2) : r.spend ? "$" + r.spend.toFixed(0) + " / 0" : "-"}</td>` : ""}</tr>`).join("")}</table>`;
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f6f5f2;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;padding:20px 14px">
+<p style="font-size:20px;font-weight:700;margin:0 0 6px">📊 Tail Josh daily numbers</p>
+<p style="margin:0 0 14px;color:#555">Yesterday: <b>${y.totals.visitors}</b> visitors, <b>${y.totals.leads}</b> signups, <b>${y.totals.trials}</b> trials, <b>${y.totals.paid}</b> paid${y.totals.revenue ? ` ($${y.totals.revenue.toFixed(2)})` : ""}.</p>
+<p style="font-weight:700;margin:16px 0 6px">What's working (last 7 days)</p><ul style="margin:0;padding-left:18px;line-height:1.5">${w.readout.map((x) => `<li>${esc(x)}</li>`).join("") || "<li>Not enough data yet.</li>"}</ul>
+<p style="font-weight:700;margin:16px 0 6px">By ad, last 7 days</p>${table(w.byAd)}
+<p style="margin:22px 0"><a href="${STATS_URL}" style="background:#ffb238;color:#111;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;display:inline-block">Open the full dashboard</a></p>
+<p style="color:#999;font-size:12px">Only you get this. Tail Josh</p></div></body></html>`;
+  const seg = (await cfg(env, "alert_seg")) || (await cfg(env, "test_seg"));
+  const sender = await senderId(env);
+  if (!seg || !sender || !env.SENDX_API_KEY) return;
+  await fetch("https://api.sendx.io/api/v1/rest/campaign", {
+    method: "POST", headers: { "X-Team-ApiKey": env.SENDX_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `READOUT ${ptDay(ptMidnight(1))}`, subject: `📊 Yesterday: ${y.totals.leads} signups, ${y.totals.trials} trials, ${y.totals.paid} paid`, sender,
+      previewText: (w.readout[1] || w.readout[0] || "Your daily numbers").slice(0, 120), htmlCode: html, scheduleType: 1, includedSegments: [seg] }) });
+}
+const STATS_URL = "https://tailjosh-connector.carsonpeters77.workers.dev/stats";
+
+const STATS_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Numbers · Tail Josh</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b0f;color:#f4f1ea;font:15px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+main{max-width:760px;margin:0 auto;padding:18px 14px 70px}h1{font-size:24px;margin:0 0 2px}h2{font-size:17px;margin:26px 0 4px}.sub{color:#a39d92;font-size:13px;margin:0 0 10px}
+input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff}
+.btn{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:#ffb238;color:#111;font:inherit;font-weight:800}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px}.chip{flex:none;padding:8px 13px;border-radius:999px;border:1px solid #333;background:#16161d;color:#ddd;font:inherit;font-size:14px}.chip.on{background:#ffb238;color:#111;border-color:#ffb238;font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.tile{background:#15151c;border:1px solid #24242d;border-radius:14px;padding:12px}.tile b{display:block;font-size:24px;letter-spacing:-.02em}.tile span{color:#a39d92;font-size:12px}
+.read{background:#1a1509;border:1px solid rgba(255,178,56,.35);border-radius:14px;padding:12px 14px;margin-top:12px}.read li{margin:4px 0}.read ul{margin:0;padding-left:18px}
+.bar{display:grid;grid-template-columns:118px 1fr 92px;align-items:center;gap:8px;margin:7px 0;font-size:14px}.track{height:14px;background:#1c1c24;border-radius:4px;overflow:hidden}.fill{height:100%;background:#ffb238;border-radius:0 4px 4px 0;min-width:2px}
+.bar .n{text-align:right;color:#ddd;font-variant-numeric:tabular-nums}.bar .n small{color:#8d877c}
+.tw{overflow-x:auto;border:1px solid #24242d;border-radius:12px;margin-top:8px}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:8px 9px;text-align:right;white-space:nowrap}th{color:#a39d92;font-weight:600;background:#121218;position:sticky;top:0}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#0f0f14;max-width:170px;overflow:hidden;text-overflow:ellipsis}tr+tr td{border-top:1px solid #1e1e26}
+.muted{color:#8d877c;font-size:12px}.k{display:inline-block;padding:1px 7px;border-radius:6px;background:#24242d;font-size:12px}
+</style></head><body><main><h1>Numbers</h1><p class="sub">Ad → visit → signup → trial → paid. Private: needs your admin key. Your own visits don't count once you open <b>tailjosh.com/?me=1</b> on each device.</p>
+<div id="login"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button class="btn" id="go" type="button">Show numbers</button></div>
+<div id="app" hidden><div class="chips" id="rng"></div><div id="out"></div></div><p id="msg" class="muted"></p>
+<script>
+const $=i=>document.getElementById(i),R=[["today","Today"],["yesterday","Yesterday"],["7d","7 days"],["30d","30 days"],["all","All time"]];let range="7d";
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pc=(a,b)=>b?Math.round(a/b*100)+"%":"–",money=v=>"$"+(Number.isInteger(v)?v.toLocaleString():v.toFixed(2));
+const SEC={hero:"Top (hook)",wins:"Recent wins",reviews:"Member reviews",free_form:"Free play form",how:"How it works",plans:"Plans + prices",faq:"FAQ"};
+function bars(items,max){return items.map(([l,v,sub,tip])=>'<div class="bar" title="'+esc(tip||"")+'"><div>'+esc(l)+'</div><div class="track"><div class="fill" style="width:'+(max?Math.max(1,v/max*100):0)+'%"></div></div><div class="n">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>').join("")}
+function table(rows,cols){return '<div class="tw"><table><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join("")+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>'<td title="'+esc(c[0]==="Ad / source"||c[0]==="Source"?r.key:"")+'">'+c[1](r)+'</td>').join("")+'</tr>').join("")+'</table></div>'}
+const adCols=[["Ad / source",r=>esc(r.key)],["Visits",r=>r.visitors],["Engaged",r=>pc(r.engaged,r.visitors)],["Saw plans",r=>pc(r.saw_plans,r.visitors)],["Plan click",r=>r.plan_clicks],["Signups",r=>r.leads],["Signup %",r=>pc(r.leads,r.visitors)],["Trials",r=>r.trials],["Paid",r=>r.paid],["Revenue",r=>r.revenue?money(r.revenue):"–"],["Spend",r=>r.spend?money(r.spend):"–"],["$/signup",r=>r.spend&&r.leads?money(r.spend/r.leads):"–"],["$/trial",r=>r.spend&&r.trials?money(r.spend/r.trials):"–"]];
+function draw(d){const T=d.totals,o=[];
+o.push('<div class="read"><b>What the numbers say</b><ul>'+(d.readout.length?d.readout.map(x=>'<li>'+esc(x)+'</li>').join(""):'<li>No visitors in this range yet.</li>')+'</ul></div>');
+o.push('<div class="tiles">'+[["Visitors",T.visitors],["Free signups",T.leads],["Trials",T.trials],["Paid",T.paid],["Revenue",money(T.revenue)],[T.spend!=null?"Ad spend":"Cancels",T.spend!=null?money(T.spend):T.cancels]].map(([l,v])=>'<div class="tile"><b>'+v+'</b><span>'+l+'</span></div>').join("")+'</div>');
+const F=[["Visitors",T.visitors],["Engaged",T.engaged,"scrolled half the page, 20s+, or saw 3+ sections"],["Saw plans",T.saw_plans],["Clicked a plan",T.plan_clicks],["Free signup",T.leads],["Trial",T.trials],["Paid",T.paid]];
+o.push('<h2>Funnel</h2><p class="sub">Number on the right = share of visitors. Signups, trials and paid count everyone in the range (some visited earlier).</p>'+bars(F.map(([l,v,t])=>[l,v,pc(v,T.visitors),t]),T.visitors));
+o.push('<h2>By ad</h2><p class="sub">Each visitor is credited to the first ad that brought them. Scroll the table sideways.'+(d.spendNote?' '+esc(d.spendNote):'')+'</p>'+table(d.byAd,adCols));
+const S=d.sections,base=T.visitors;
+o.push('<h2>How far people get down the page</h2><p class="sub">Share of new visitors who saw each section, in page order. A big drop = the section above loses them.</p>'+bars(S.map(s=>[SEC[s.key]||s.key,s.visitors,pc(s.visitors,base)]),base)+bars([25,50,75,90].map(m=>["Scrolled "+m+"%",d.scroll[m],pc(d.scroll[m],base)]),base));
+const C=Object.entries(d.ctas).concat(Object.entries(d.planClicks).map(([k,v])=>["plan: "+k,v])).sort((a,b)=>b[1]-a[1]);
+o.push('<h2>Buttons tapped</h2>'+(C.length?bars(C.map(([k,v])=>[k,v,""]),C[0][1]):'<p class="muted">None yet.</p>'));
+o.push('<h2>By source</h2>'+table(d.bySource,[["Source",r=>esc(r.key)]].concat(adCols.slice(1,10))));
+o.push('<h2>Where they landed</h2>'+table(d.byLanding,[["Landing",r=>esc(r.key)]].concat(adCols.slice(1,8))));
+o.push('<h2>Phone vs computer, app vs browser</h2>'+table(d.byDevice,[["Device",r=>esc(r.key)]].concat(adCols.slice(1,7))));
+o.push('<h2>By day (Pacific)</h2>'+table(d.daily.slice().reverse().map(r=>({key:r.day,...r})),[["Day",r=>r.key],["Visitors",r=>r.visitors],["Signups",r=>r.leads],["Trials",r=>r.trials],["Paid",r=>r.paid],["Cancels",r=>r.cancels]]));
+o.push('<h2>Latest signups and sales</h2>'+(d.recent.length?table(d.recent.map(r=>({key:new Date(r.ts).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),...r})),[["When",r=>r.key],["What",r=>'<span class="k">'+esc(r.kind)+'</span> '+esc(r.plan)],["Who",r=>esc(r.who)],["From",r=>esc(r.from)],["$",r=>r.value?money(r.value):""]]):'<p class="muted">None yet.</p>'));
+o.push('<p class="muted" style="margin-top:20px">Heatmaps and screen recordings of real visits: Microsoft Clarity (clarity.microsoft.com). Updated '+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+'.</p>');
+$("out").innerHTML=o.join("")}
+async function load(){$("msg").textContent="Loading…";try{const r=await fetch("/stats",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,range})});const j=await r.json();
+if(j.error){$("msg").textContent=j.error;return}try{localStorage.setItem("tjkey",$("key").value)}catch(e){}$("login").hidden=true;$("app").hidden=false;$("msg").textContent="";chips();draw(j)}catch(e){$("msg").textContent="Network error, try again."}}
+function chips(){$("rng").innerHTML=R.map(([k,l])=>'<button class="chip'+(k===range?" on":"")+'" data-k="'+k+'">'+l+'</button>').join("");[...$("rng").children].forEach(b=>b.onclick=()=>{range=b.dataset.k;load()})}
+$("go").onclick=load;try{const k=localStorage.getItem("tjkey");if(k){$("key").value=k;load()}}catch(e){}
+</script></body></html>`;
