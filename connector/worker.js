@@ -486,7 +486,7 @@ async function whopOwnerPush(env, push, target) {
   const r = await fetch("https://api.whop.com/api/v1/notifications", {
     method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
     // Target the admin-only "Tail Josh Alerts" app experience (no product has access): tapping opens the Members page in the Whop app.
-    body: JSON.stringify({ ...((target || (await cfg(env, "alert_target"))) === "account" ? { account_id: WHOP_BIZ } : { experience_id: (await cfg(env, "alert_exp")) || WHOP_ALERT_EXP }), title: push.title, content: push.content }) });
+    body: JSON.stringify({ ...((target || (await cfg(env, "alert_target"))) !== "experience" ? { account_id: WHOP_BIZ } : { experience_id: (await cfg(env, "alert_exp")) || WHOP_ALERT_EXP }), title: push.title, content: push.content }) });
   const body = (await r.text()).slice(0, 200);
   return r.ok ? `sent ${body}` : `failed ${r.status}: ${body}`;
 }
