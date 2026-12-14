@@ -543,6 +543,16 @@ async function postPlay(req, env) {
   const b = await req.json().catch(() => ({}));
   if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
   const tier = b.tier === "premium" ? "premium" : b.tier === "free" ? "free" : "daily";
+  // Announcement / marketing mode: plain chat message, no play header, no "Why:", no footer, no email.
+  const announce = clip(b.announce, 2000).trim();
+  if (announce) {
+    const asUser = await whopPostAsUser(env, tier, announce).catch((e) => `error ${e.message}`);
+    if (asUser === "posted") return json({ ok: true, tier, whop: "posted", as: "user" });
+    const hook = await cfg(env, `hook_${tier}`);
+    if (!hook) return json({ ok: false, tier, whop: "no webhook saved", whop_user_error: asUser }, 207);
+    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: announce }) });
+    return json({ ok: r.ok, tier, whop: r.ok ? "posted" : `failed ${r.status}`, whop_user_error: asUser || undefined }, r.ok ? 200 : 207);
+  }
   // Structured plays -> one clean line each: "🏒 Red Wings ML (-115) · 1u · 7 PM ET"
   const lines = Array.isArray(b.plays) ? b.plays.slice(0, 10).map(playLine).filter(Boolean) : [];
   const play = lines.length ? lines.join("\n") : clip(b.play, 1500);
