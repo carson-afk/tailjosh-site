@@ -58,6 +58,7 @@ export default {
       if (url.pathname === "/stats" && req.method === "POST") return withCors(await stats(req, env), cors);
       if (url.pathname === "/stats-backfill" && req.method === "POST") return withCors(await statsBackfill(req, env), cors);
       if (url.pathname === "/readout-test" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); await dailyReadout(env); return json({ ok: true }); }
+      if (url.pathname === "/whop-user-test" && req.method === "POST") return await whopUserTest(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -496,7 +497,7 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -508,10 +509,50 @@ async function setCfg(req, env) {
   return json({ ok: true, saved: b.name }, 200, OPEN_CORS);
 }
 
+// Whop chat ids per tier (experience ids work as channel_id).
+const WHOP_CHAT = { daily: "exp_GeqqKqGJ4yjX3Y", premium: "exp_7iJlTSPlhHfpNP", free: "exp_zONSp6r0Ton261" };
+
+// Send a chat message as a real Whop user (Josh), so it shows his name and avatar instead of a BOT webhook.
+// Returns "posted", an error string, or null when not configured.
+async function whopPostAsUser(env, tier, content, dry) {
+  const uid = await cfg(env, "whop_user");
+  if (!uid || !env.WHOP_API_KEY || !WHOP_CHAT[tier]) return null;
+  const t = await fetch("https://api.whop.com/api/v1/access_tokens", {
+    method: "POST", headers: { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: uid, scoped_actions: ["chat:message:create"] }) });
+  if (!t.ok) return `token ${t.status}: ${(await t.text()).slice(0, 300)}`;
+  const { token } = await t.json();
+  if (!token) return "token missing";
+  if (dry) return "token ok";
+  const r = await fetch("https://api.whop.com/api/v1/messages", {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ channel_id: WHOP_CHAT[tier], content }) });
+  return r.ok ? "posted" : `message ${r.status}: ${(await r.text()).slice(0, 300)}`;
+}
+
+// Admin check: POST /whop-user-test {key, tier, dry?, content?}
+async function whopUserTest(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  const tier = ["daily", "premium", "free"].includes(b.tier) ? b.tier : "premium";
+  const res = await whopPostAsUser(env, tier, clip(b.content, 1500) || "test", b.dry !== false);
+  return json({ tier, result: res });
+}
+
 async function postPlay(req, env) {
   const b = await req.json().catch(() => ({}));
   if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "Wrong key" }, 403);
   const tier = b.tier === "premium" ? "premium" : b.tier === "free" ? "free" : "daily";
+  // Announcement / marketing mode: plain chat message, no play header, no "Why:", no footer, no email.
+  const announce = clip(b.announce, 2000).trim();
+  if (announce) {
+    const asUser = await whopPostAsUser(env, tier, announce).catch((e) => `error ${e.message}`);
+    if (asUser === "posted") return json({ ok: true, tier, whop: "posted", as: "user" });
+    const hook = await cfg(env, `hook_${tier}`);
+    if (!hook) return json({ ok: false, tier, whop: "no webhook saved", whop_user_error: asUser }, 207);
+    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: announce }) });
+    return json({ ok: r.ok, tier, whop: r.ok ? "posted" : `failed ${r.status}`, whop_user_error: asUser || undefined }, r.ok ? 200 : 207);
+  }
   // Structured plays -> one clean line each: "🏒 Red Wings ML (-115) · 1u · 7 PM ET"
   const lines = Array.isArray(b.plays) ? b.plays.slice(0, 10).map(playLine).filter(Boolean) : [];
   const play = lines.length ? lines.join("\n") : clip(b.play, 1500);
@@ -524,12 +565,19 @@ async function postPlay(req, env) {
   const out = {};
 
   // 1) Whop chat -> push alert in the Whop app (access follows Whop membership automatically)
-  const hook = await cfg(env, `hook_${tier}`);
-  if (!hook) out.whop = "no webhook saved";
+  // Post as Josh's own Whop account (no BOT tag) when cfg:whop_user is set; fall back to the chat webhook.
+  const content = chatText(label, play, note, test, tier, lean);
+  const asUser = await whopPostAsUser(env, tier, content).catch((e) => `error ${e.message}`);
+  if (asUser === "posted") out.whop = "posted";
   else {
-    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: chatText(label, play, note, test, tier, lean) }) });
-    out.whop = r.ok ? "posted" : `failed ${r.status}`;
+    if (asUser) out.whop_user_error = asUser;
+    const hook = await cfg(env, `hook_${tier}`);
+    if (!hook) out.whop = "no webhook saved";
+    else {
+      const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }) });
+      out.whop = r.ok ? "posted" : `failed ${r.status}`;
+    }
   }
 
   // 2) Email via SendX campaign, sent now, to the tier's segment
