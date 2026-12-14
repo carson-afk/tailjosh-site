@@ -126,7 +126,7 @@ function Hero() {
           <BlurFade delay={0.25}>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/65">
               I'm ranked in the global top 0.1% on Polymarket. Every day at <b className="font-semibold text-white">{pickTime}</b> I send the
-              play I'm putting my own money on. No Discord, no fluff.
+              plays I'm putting my own money on. No Discord, no fluff.
             </p>
           </BlurFade>
 
@@ -183,7 +183,7 @@ function MiniStat({ big, label }: { big: ReactNode; label: string }) {
 function Phone() {
   const msgs = [
     { t: "Tail Josh · Today's play", s: true },
-    { t: "Eagles -3.5 (-110)\n2 units\nPosted 1:00 PM ET" },
+    { t: "Eagles -3.5 (-110)\nPosted 1:00 PM ET" },
     { t: "Line's good to -4. No chasing." },
     { t: "Also sent to your email" , small: true},
   ]
@@ -287,7 +287,7 @@ function SlipCard({ h, onOpen }: { h: (typeof hits)[number]; onOpen: (s: string)
 function HowItWorks() {
   const steps = [
     { n: "01", t: "Start free", d: "Grab the weekly free play, or start the 3-day free trial. No Discord needed." },
-    { n: "02", t: "Get the notification", d: `A notification goes right to your phone (Whop app) and the play hits your inbox at ${pickTime}: the game, the line, the units.` },
+    { n: "02", t: "Get the notification", d: `A notification goes right to your phone (Whop app) and the play hits your inbox at ${pickTime}: the game, the line, and why I like it.` },
     { n: "03", t: "Tail it", d: "Bet it wherever it's legal for you, or don't. Cancel anytime in a couple of taps." },
   ]
   return (
