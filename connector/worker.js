@@ -480,7 +480,7 @@ ${rows.map(([k, v]) => `<tr><td style="color:#777;padding:6px 8px 6px 0;width:90
 const WHOP_BIZ = "biz_Brou7TblrXYkaG";
 async function whopOwnerPush(env, push) {
   // Whop only accepts notifications from an App API key (secret WHOP_APP_API_KEY); the company key gets 403.
-  const k = env.WHOP_APP_API_KEY || env.WHOP_API_KEY;
+  const k = (String(env.WHOP_APP_API_KEY || "").match(/apik_[A-Za-z0-9_-]+/) || [])[0] || env.WHOP_API_KEY; // tolerate a pasted "WHOP_API_KEY=..." line
   if (!k) return "no Whop key";
   const r = await fetch("https://api.whop.com/api/v1/notifications", {
     method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
