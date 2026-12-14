@@ -493,7 +493,8 @@ async function alertOwner(env, c, kind, only) {
     only === "push" ? { email: "skipped" } : alertEmail(env, c, kind, msg).catch((e) => ({ email: `error ${e.message}` })),
   ]);
   const out = { push, ...mail };
-  await env.CONTACTS.put("alert:last", JSON.stringify({ at: new Date().toISOString(), kind, email: c.email, ...out }), { expirationTtl: 30 * 864e5 }).catch(() => {});
+  await env.CONTACTS.put("alert:last", JSON.stringify({ at: new Date().toISOString(), kind, email: c.email, ...out }), { expirationTtl: 30 * 86400 }).catch((e) => console.error("alert:last", e));
+  console.log("alert", kind, JSON.stringify(out));
   return out;
 }
 async function alertEmail(env, c, kind, msg) {
