@@ -479,9 +479,11 @@ ${rows.map(([k, v]) => `<tr><td style="color:#777;padding:6px 8px 6px 0;width:90
 // SendX reviews (quarantines) most campaigns, so the email copy can arrive late; this one never waits.
 const WHOP_BIZ = "biz_Brou7TblrXYkaG";
 async function whopOwnerPush(env, push) {
-  if (!env.WHOP_API_KEY) return "no WHOP_API_KEY";
+  // Whop only accepts notifications from an App API key (secret WHOP_APP_API_KEY); the company key gets 403.
+  const k = env.WHOP_APP_API_KEY || env.WHOP_API_KEY;
+  if (!k) return "no Whop key";
   const r = await fetch("https://api.whop.com/api/v1/notifications", {
-    method: "POST", headers: { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" },
+    method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
     body: JSON.stringify({ account_id: (await cfg(env, "alert_biz")) || WHOP_BIZ, title: push.title, content: push.content, rest_path: "/users" }) });
   return r.ok ? "sent" : `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
 }
