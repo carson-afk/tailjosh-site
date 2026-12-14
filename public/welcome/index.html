@@ -25,7 +25,7 @@ h1{font-size:34px;line-height:1.1;margin:14px 0 6px;letter-spacing:-.02em}.sub{c
 var bell=function(c){return "Open Tail Josh, tap <b style='display:inline;color:#fff'>"+c+"</b>, tap the bell at the top and pick <b style='display:inline;color:#fff'>Everything</b>."};
 if(p==="premium"){$("badge").textContent="Premium";$("title").textContent="Welcome to Premium. 3 quick steps.";
 $("sub").textContent="Everything in Basic plus a minimum of 2 plays a day, Josh's notes and a direct line to me. Your 3 free days start now.";
-$("s3").innerHTML=bell("Basic")+" Then do the same for <b style='display:inline;color:#fff'>Premium plays</b> and <b style='display:inline;color:#fff'>Free play of the week</b>.";
+$("s3").innerHTML=bell("Basic plays")+" Then do the same for <b style='display:inline;color:#fff'>Premium plays</b> and <b style='display:inline;color:#fff'>Free play of the week</b>.";
 $("extra").innerHTML=(q.get("billing")==="annual")?"<div class='box'><b>You're on the yearly plan.</b> $349/yr, about $250 less than paying monthly. Nothing else to do.</div>":"<div class='box'><b>Tip:</b> on the yearly plan ($349/yr, about $29/month) you save about $250 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
 else if(p==="free"){$("badge").textContent="Free play";$("title").textContent="Your free play is on the way.";
 $("sub").textContent="One free play every week. It can come any day of the week (it depends on the slate) and always goes out before the game.";
@@ -34,7 +34,7 @@ $("s3").innerHTML=bell("Free play of the week");
 {const saleOn=Date.now()<Date.parse("2026-12-31T23:59:00-08:00");$("extra").innerHTML="<div class='box'><b>🔥 Want a play today?</b><br>Start Basic free for 3 days. Today's play is waiting in the app as soon as you join, then one every day at 1 PM ET."+(saleOn?" Half off your first month through Dec 31.":"")+"<br><a class='cta' href='https://whop.com/tailjosh-com/the-daily-7b"+(saleOn?"?promoCode=XMAS50":"")+"'>Get today's play: 3 days free</a><br><small>Then "+(saleOn?"$15 for your first month, then ":"")+"$30/month. Cancel anytime before it renews.</small></div>";}}
 else{$("badge").textContent="Basic";$("title").textContent="Welcome to Basic. 3 quick steps.";
 $("sub").textContent="A minimum of 1 play every day, the same ones I'm betting, plus bonus plays on big slates. Your 3 free days start now.";
-$("s3").innerHTML=bell("Basic")+" Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";}
+$("s3").innerHTML=bell("Basic plays")+" Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";}
 document.title=$("title").textContent+" | Tail Josh";})();
 </script>
 <script src="/config.js"></script>

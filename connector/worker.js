@@ -431,7 +431,7 @@ function alertContent(c, kind) {
   const who = c.first_name || c.email.split("@")[0];
   const fmt = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
   const day = (d) => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
-  const plays = c.plan === "premium" ? "Premium plays + Basic" : "Basic";
+  const plays = c.plan === "premium" ? "Premium plays + Basic plays" : "Basic plays";
   const map = {
     lead: { emoji: "🆕", subject: `New free signup: ${who} joined the Free play of the week`,
       head: `${who} signed up for the Free play of the week.`,
@@ -672,7 +672,7 @@ async function todaysPosts(env, plan) {
 function catchupEmail(c, posts) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
   const a = 'style="color:#1a0dab"';
-  const chat = c.plan === "premium" ? "Premium plays" : "Basic";
+  const chat = c.plan === "premium" ? "Premium plays" : "Basic plays";
   const name = c.first_name ? ` ${esc(c.first_name)}` : "";
   const blocks = posts.map((x) => {
     const when = new Date(x.at).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
@@ -785,7 +785,7 @@ async function catchupTest(req, env) {
 
 function playEmail(label, play, note, when, tier, lean) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
-  const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Basic";
+  const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Basic plays";
   const a = 'style="color:#1a0dab"';
   const app = tier === "free"
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
@@ -817,7 +817,7 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 #pv{white-space:pre-wrap;background:#1c1c24;border-radius:12px;padding:14px;font-size:15px;line-height:1.45}
 #out{margin-top:16px;white-space:pre-wrap;color:#ddd}small{color:#8a857c}
 </style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone notification) and emails the same play.</p>
-<div class="seg"><button type="button" id="t-daily" class="on">Basic<br><small>All paid members</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
+<div class="seg"><button type="button" id="t-daily" class="on">Basic plays<br><small>All paid members</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
 <div id="plays"></div><button type="button" class="add" id="add">+ Add another play</button>
 <label for="why">Why (one or two lines, optional)</label><textarea id="why" placeholder="Rangers on a back-to-back, line's good to -125."></textarea>
 <label for="lean">Josh's notes <small>(optional: a lean, not a play, no units)</small></label><textarea id="lean" placeholder="Not betting it, but if Wemby plays I lean Spurs."></textarea>
