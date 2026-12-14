@@ -7,7 +7,7 @@
 // 4) POST /resync?key=ADMIN_KEY  -> push every saved contact to the platforms again
 // 5) GET  /post                  -> Josh's "post a play" page (bookmark it on your phone)
 //    POST /post                  -> one play goes to the Whop chat (phone alert) AND a SendX email
-//                                   to the right segment: daily = all paid (Play of the day + Premium), premium = Premium only
+//                                   to the right segment: daily = all paid (Basic + Premium), premium = Premium only
 // 8) POST /t, GET/POST /stats      -> funnel analytics + Josh's numbers dashboard (see "Funnel analytics" below)
 // 7) GET  /members              -> Josh's private list of every lead and member (admin key on the page)
 //    POST /members {key}          -> the data for that page, from KV
@@ -421,7 +421,7 @@ function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode
 // ---------------- Owner alerts: an email to Josh on every signup / status change ----------------
 // Sent as a one-recipient SendX campaign to the "Test inbox (Carson)" segment (cfg test_seg,
 // or cfg alert_seg to point it somewhere else). Plain and easy to scan: who, what, when, what happens next.
-const PLAN_NAME = { daily: "Play of the day", premium: "Premium", free: "Free play of the week" };
+const PLAN_NAME = { daily: "Basic", premium: "Premium", free: "Free play of the week" };
 const MEMBERS_URL = "https://tailjosh-connector.carsonpeters77.workers.dev/members";
 function alertContent(c, kind) {
   const plan = PLAN_NAME[c.plan] || "Free play of the week";
@@ -430,7 +430,7 @@ function alertContent(c, kind) {
   const who = c.first_name || c.email.split("@")[0];
   const fmt = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
   const day = (d) => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
-  const plays = c.plan === "premium" ? "Premium plays + the Play of the day" : "the Play of the day";
+  const plays = c.plan === "premium" ? "Premium plays + Basic" : "Basic";
   const map = {
     lead: { emoji: "🆕", subject: `New free signup: ${who} joined the Free play of the week`,
       head: `${who} signed up for the Free play of the week.`,
@@ -520,7 +520,7 @@ async function postPlay(req, env) {
   const lean = clip(b.lean, 1500).trim();
   if (!play && !lean) return json({ error: "Type the play first" }, 400);
   const test = b.test === true;
-  const label = tier === "premium" ? "Premium play" : tier === "free" ? "Free play of the week" : "Play of the day";
+  const label = tier === "premium" ? "Premium play" : tier === "free" ? "Free play of the week" : "Basic play";
   const out = {};
 
   // 1) Whop chat -> push alert in the Whop app (access follows Whop membership automatically)
@@ -578,7 +578,7 @@ function playLine(x) {
 }
 function chatText(label, play, note, test, tier, lean) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
-  const upsell = tier === "free" ? "\n\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop" : "";
+  const upsell = tier === "free" ? "\n\nWant a play like this every day? Basic and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop" : "";
   const notes = lean ? `${play ? "\n\n" : ""}📝 JOSH'S NOTES (a lean, not a play)\n${lean}` : "";
   const head = play ? label.toUpperCase() : "📝 JOSH'S NOTES (a lean, not a play)";
   return `${test ? "TEST (ignore) · " : ""}${head} · ${day}\n\n${play || ""}${play && note ? `\n\nWhy: ${note}` : ""}${play ? notes : lean}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
@@ -600,7 +600,7 @@ const APP_IOS = "https://apps.apple.com/us/app/whop/id1600181492";
 const APP_ANDROID = "https://play.google.com/store/apps/details?id=com.whop.whopapp";
 const FREE_JOIN = "https://whop.com/tailjosh-com/weekly-free-play/";
 // ---------------- Late-joiner catch-up ----------------
-// Each real Play of the day / Premium post is kept for the day (ET). Someone who starts a trial or
+// Each real Basic / Premium post is kept for the day (ET). Someone who starts a trial or
 // pays after that gets one email with everything their tier already got today.
 const etDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 async function saveToday(env, tier, post) {
@@ -624,7 +624,7 @@ async function todaysPosts(env, plan) {
 function catchupEmail(c, posts) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
   const a = 'style="color:#1a0dab"';
-  const chat = c.plan === "premium" ? "Premium plays" : "Play of the day";
+  const chat = c.plan === "premium" ? "Premium plays" : "Basic";
   const name = c.first_name ? ` ${esc(c.first_name)}` : "";
   const blocks = posts.map((x) => {
     const when = new Date(x.at).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
@@ -729,7 +729,7 @@ async function catchupTest(req, env) {
   const plan = b.plan === "premium" ? "premium" : "daily";
   const c = { first_name: b.first_name || "Test", email: String(b.email || "carsonpeters77@gmail.com").toLowerCase(), plan };
   let posts = await todaysPosts(env, plan);
-  if (!posts.length || b.sample) posts = [{ label: "Play of the day", tier: "daily", at: new Date().toISOString(),
+  if (!posts.length || b.sample) posts = [{ label: "Basic play", tier: "daily", at: new Date().toISOString(),
     play: "🥊 Oliveira vs Lopes OVER 2.5 rounds (+108)", note: "Sample play for the preview." }];
   if (b.preview) return new Response(catchupEmail(c, posts).html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   return json({ ok: true, ...(await catchUp(env, c, true)) });
@@ -737,13 +737,13 @@ async function catchupTest(req, env) {
 
 function playEmail(label, play, note, when, tier, lean) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
-  const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Play of the day";
+  const chat = tier === "premium" ? "Premium plays" : tier === "free" ? "Free play of the week" : "Basic";
   const a = 'style="color:#1a0dab"';
   const app = tier === "free"
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
     : `<b>Get it as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything.`;
   const upsell = tier === "free"
-    ? `<p ${p}>Want a play like this every day? Play of the day and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/?go=plans&utm_source=email&utm_medium=email&utm_campaign=free_play_email">See the plans</a>.</p>` : "";
+    ? `<p ${p}>Want a play like this every day? Basic and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/?go=plans&utm_source=email&utm_medium=email&utm_campaign=free_play_email">See the plans</a>.</p>` : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
@@ -769,7 +769,7 @@ textarea{min-height:80px}.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap
 #pv{white-space:pre-wrap;background:#1c1c24;border-radius:12px;padding:14px;font-size:15px;line-height:1.45}
 #out{margin-top:16px;white-space:pre-wrap;color:#ddd}small{color:#8a857c}
 </style></head><body><main><h1>Post a play</h1><p>One tap sends it to the Whop chat (phone notification) and emails the same play.</p>
-<div class="seg"><button type="button" id="t-daily" class="on">Play of the day<br><small>All paid members</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
+<div class="seg"><button type="button" id="t-daily" class="on">Basic<br><small>All paid members</small></button><button type="button" id="t-premium">Premium plays<br><small>Premium only</small></button><button type="button" id="t-free">Free play of the week<br><small>Everyone</small></button></div>
 <div id="plays"></div><button type="button" class="add" id="add">+ Add another play</button>
 <label for="why">Why (one or two lines, optional)</label><textarea id="why" placeholder="Rangers on a back-to-back, line's good to -125."></textarea>
 <label for="lean">Josh's notes <small>(optional: a lean, not a play, no units)</small></label><textarea id="lean" placeholder="Not betting it, but if Wemby plays I lean Spurs."></textarea>
@@ -791,13 +791,13 @@ let auto=true;d.querySelector(".sp").onchange=()=>{auto=false};d.querySelector("
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
 function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
-$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"PLAY OF THE DAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Play of the day and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"BASIC PLAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Basic and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
 $("go").onclick=async()=>{const ps=plays();const ln=$("lean").value.trim();if(!ps.length&&!ln){$("out").textContent="Type the pick (or your notes) first.";return}
 if(ps.some(x=>!x.sport)){$("out").textContent="Choose the sport for each play first.";return}
-const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"all paid members (Play of the day + Premium)";if(!window.confirm("Send to "+who+" now?\\n\\n"+(ps.length?ps.map(line).join("\\n"):"Josh's notes only")))return;
+const who=tier==="premium"?"Premium members":tier==="free"?"the free-play list + Free play of the week chat":"all paid members (Basic + Premium)";if(!window.confirm("Send to "+who+" now?\\n\\n"+(ps.length?ps.map(line).join("\\n"):"Josh's notes only")))return;
 $("go").disabled=true;$("out").textContent="Sending...";try{localStorage.setItem("tjkey",$("key").value);localStorage.setItem("tjsport",ps[0].sport)}catch(e){}
 try{const r=await fetch("/post",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:$("key").value,tier,plays:ps,why:$("why").value.trim(),lean:ln})});const j=await r.json();
 $("out").textContent=j.error?("Error: "+j.error):("Whop chat: "+j.whop+"\\nEmail: "+j.email);if(j.ok){$("plays").innerHTML="";$("why").value="";$("lean").value="";addPlay()}}catch(e){$("out").textContent="Network error, try again."}
@@ -819,7 +819,7 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;bor
 <div id="login"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button class="btn" id="go" type="button">Show members</button></div>
 <div id="app" hidden><input id="q" placeholder="Search name or email"><div class="chips" id="chips"></div><div id="list"></div></div><div id="out"></div></main>
 <script>{const $=id=>document.getElementById(id);let all=[],f="all";
-const G={free:["Free play (email only)","#3a3a44","#ddd"],trial:["Free trial","#2b4a7a","#fff"],daily:["Play of the day","#7a5a12","#fff"],premium:["Premium","#ffb238","#111"],past_due:["Card failed","#8a2b2b","#fff"],canceled:["Cancelled","#555","#fff"]};
+const G={free:["Free play (email only)","#3a3a44","#ddd"],trial:["Free trial","#2b4a7a","#fff"],daily:["Basic","#7a5a12","#fff"],premium:["Premium","#ffb238","#111"],past_due:["Card failed","#8a2b2b","#fff"],canceled:["Cancelled","#555","#fff"]};
 function grp(m){if(m.status==="past_due")return"past_due";if(m.status==="canceled")return"canceled";if(m.status==="trial")return"trial";if(m.status==="active")return m.plan==="premium"?"premium":"daily";return"free"}
 function days(d){if(!d)return"";const n=Math.floor((Date.now()-new Date(d))/864e5);return n<=0?"today":n===1?"1 day ago":n+" days ago"}
 function esc(x){return String(x||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
@@ -827,7 +827,7 @@ function draw(){const q=$("q").value.trim().toLowerCase();const cnt={all:all.len
 $("chips").innerHTML=["all",...Object.keys(G)].map(k=>'<button type="button" class="chip'+(f===k?" on":"")+'" data-k="'+k+'">'+(k==="all"?"Everyone":G[k][0])+"<b>"+(cnt[k]||0)+"</b></button>").join("");
 document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{f=b.dataset.k;draw()});
 const rows=all.filter(m=>(f==="all"||grp(m)===f)&&(!q||(m.name+" "+m.email).toLowerCase().includes(q)));
-$("list").innerHTML=rows.length?rows.map(m=>{const g=G[grp(m)];const t=grp(m)==="trial"&&m.plan!=="free"?" ("+(m.plan==="premium"?"Premium":"Play of the day")+")":"";
+$("list").innerHTML=rows.length?rows.map(m=>{const g=G[grp(m)];const t=grp(m)==="trial"&&m.plan!=="free"?" ("+(m.plan==="premium"?"Premium":"Basic")+")":"";
 return'<div class="card"><div class="top"><div><div class="nm">'+esc(m.name||"(no name)")+'</div><div class="em">'+esc(m.email)+'</div></div><span class="tag" style="background:'+g[1]+';color:'+g[2]+'">'+g[0]+t+'</span></div>'
 +'<div class="meta">Joined '+(m.created?new Date(m.created).toLocaleDateString("en-US",{month:"short",day:"numeric"})+" ("+days(m.created)+")":"?")
 +(m.source?" · from "+esc(m.source):" · from site")+(m.phone?" · phone"+(m.sms?" (texts OK)":""):"")+(m.billing==="annual"?" · annual":"")
