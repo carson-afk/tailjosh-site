@@ -217,7 +217,7 @@ async function whop(req, env, ctx) {
   if (!email) { console.error("No email for membership", m.id); return json({ ok: true, warn: "no email" }); }
 
   const prev = (await getContact(env, email)) || {};
-  // Someone with two memberships (e.g. upgraded Daily -> Premium): keep the best one active.
+  // Someone with two memberships (e.g. upgraded Basic -> Premium): keep the best one active.
   if (prev.plan === "premium" && plan === "daily" && RANK[prev.status] >= RANK.trial && status === "canceled") {
     return json({ ok: true, kept: "premium" });
   }
@@ -1224,7 +1224,7 @@ o.push('<h2>Funnel</h2><p class="sub">Number on the right = share of visitors. S
 o.push('<h2>By ad</h2><p class="sub">Each visitor is credited to the first ad that brought them. Scroll the table sideways.'+(d.spendNote?' '+esc(d.spendNote):'')+'</p>'+table(d.byAd,adCols));
 const S=d.sections,base=T.visitors;
 o.push('<h2>How far people get down the page</h2><p class="sub">Share of new visitors who saw each section, in page order. A big drop = the section above loses them.</p>'+bars(S.map(s=>[SEC[s.key]||s.key,s.visitors,pc(s.visitors,base)]),base)+bars([25,50,75,90].map(m=>["Scrolled "+m+"%",d.scroll[m],pc(d.scroll[m],base)]),base));
-const C=Object.entries(d.ctas).concat(Object.entries(d.planClicks).map(([k,v])=>["plan: "+k,v])).sort((a,b)=>b[1]-a[1]);
+const C=Object.entries(d.ctas).concat(Object.entries(d.planClicks).map(([k,v])=>["plan: "+({daily:"Basic",premiumMonthly:"Premium monthly",premiumAnnual:"Premium annual"}[k]||k),v])).sort((a,b)=>b[1]-a[1]);
 o.push('<h2>Buttons tapped</h2>'+(C.length?bars(C.map(([k,v])=>[k,v,""]),C[0][1]):'<p class="muted">None yet.</p>'));
 o.push('<h2>By source</h2>'+table(d.bySource,[["Source",r=>esc(r.key)]].concat(adCols.slice(1,10))));
 o.push('<h2>Where they landed</h2>'+table(d.byLanding,[["Landing",r=>esc(r.key)]].concat(adCols.slice(1,8))));
