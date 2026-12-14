@@ -242,8 +242,8 @@ async function whop(req, env, ctx) {
     const fx = whopFunnel(env, c, prev, m).catch((e) => console.error("funnel", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(fx); else await fx;
   }
-  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
-  const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
+  // No "trial ends tomorrow" or pre-renewal reminders (Carson 12-14): trial_ending_soon enrolls nothing.
+  const enroll = /trial_ending_soon/.test(type) ? null : changed ? c.status : null;
   await syncAll(env, c, enroll);
   if (changed) await alertOwner(env, c, c.status).catch((e) => console.error("alert", e));
   // Late joiner: new access on a day plays already went out -> email them today's plays.
@@ -443,7 +443,7 @@ function alertContent(c, kind) {
       head: `${who} started a 3-day free trial of ${plan} (${price} after the trial).`,
       next: ["Their trial welcome email just went out, with the 3 steps to get the Whop app.",
         `They now get ${plays} in the Whop app + by email.`,
-        c.period_end ? `Trial turns paid on ${day(c.period_end)} unless they cancel. They get a reminder the day before.` : "Trial turns paid after 3 days unless they cancel. They get a reminder the day before."] },
+        c.period_end ? `Trial turns paid on ${day(c.period_end)} unless they cancel.` : "Trial turns paid after 3 days unless they cancel."] },
     active: { emoji: "💰", subject: `${who} is now a PAID ${plan} member (${price})`,
       head: `${who} is now paying for ${plan} (${price}).`,
       next: [`Their ${plan} member emails are running (tips, no upsells).`,
