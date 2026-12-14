@@ -9,3 +9,13 @@ id = "REPLACE_WITH_KV_ID"
 [vars]
 WHOP_DAILY_PRODUCT_ID = ""
 WHOP_PREMIUM_PRODUCT_ID = ""
+
+# Funnel analytics (POST /t, /stats dashboard, daily readout email)
+[[d1_databases]]
+binding = "DB"
+database_name = "tailjosh-analytics"
+database_id = "ed92f723-40d5-426c-bb5a-f4c31bd40f93"
+
+# Daily "what's working" email to Josh at 15:00 UTC (7 AM PT)
+[triggers]
+crons = ["0 15 * * *"]

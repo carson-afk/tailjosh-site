@@ -36,4 +36,20 @@ else{$("badge").textContent="Play of the day";$("title").textContent="Welcome to
 $("sub").textContent="One play every day at 1 PM ET, the same one I'm betting. Your 3 free days start now.";
 $("s3").innerHTML=bell("Play of the day")+" Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";}
 document.title=$("title").textContent+" | Tail Josh";})();
+</script>
+<script src="/config.js"></script>
+<script>
+// Funnel tracking: this page opens right after a Whop checkout, in the same browser as the visit,
+// so it links the trial to the ad that brought them (our /stats page) and tells Meta "StartTrial".
+(function(){try{var C=window.TJ_CONFIG||{},q=new URLSearchParams(location.search),plan=(q.get("plan")||"daily").toLowerCase(),bill=q.get("billing")||"";
+var me=localStorage.getItem("tj_me")==="1",vid=localStorage.getItem("tj_vid");
+if(!vid){vid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));localStorage.setItem("tj_vid",vid);}
+var once="tj_ret_"+plan;if(me||localStorage.getItem(once))return;localStorage.setItem(once,"1");
+var t=plan==="free"?"free_join_return":"checkout_return";
+if(C.leadEndpoint){var body=JSON.stringify({vid:vid,sid:"",page:location.pathname+location.search,ref:document.referrer.slice(0,300),w:innerWidth,events:[{t:t,n:plan+(bill?":"+bill:""),ts:Date.now()}]});
+var u=new URL(C.leadEndpoint).origin+"/t";if(!(navigator.sendBeacon&&navigator.sendBeacon(u,body)))fetch(u,{method:"POST",body:body,keepalive:true,mode:"no-cors"});}
+if(C.metaPixelId&&plan!=="free"){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+var val={daily:30,premium:bill==="annual"?349:49.99}[plan]||0;fbq("init",C.metaPixelId);fbq("track","PageView");fbq("track","StartTrial",{value:val,currency:"USD",predicted_ltv:val*3,content_name:plan},{eventID:"st-"+vid+"-"+plan});}
+if(C.clarityId){(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",C.clarityId);clarity("identify",vid);clarity("event",t+"_"+plan);}
+}catch(e){}})();
 </script></body></html>
