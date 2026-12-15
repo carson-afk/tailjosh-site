@@ -436,8 +436,8 @@ function FreePlay() {
   const [done, setDone] = useState(false)
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState(false)
-  const [smsOk, setSmsOk] = useState(false)
-  const [left, setLeft] = useState(10)
+  const [, setSmsOk] = useState(false)
+  const [left, setLeft] = useState(6)
   // After signup, send people straight to the free Whop join page so they get app alerts.
   useEffect(() => {
     if (!done) return
@@ -503,17 +503,17 @@ function FreePlay() {
           ) : (
             <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="py-6 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-r from-gold to-ember text-3xl text-black">✓</div>
-              <h3 className="mt-5 text-3xl font-semibold">You're in</h3>
-              <p className="mt-2 text-white/60">Check your inbox{smsOk ? " and texts" : ""}. Your free play is on the way.</p>
-              <p className="mx-auto mt-2 max-w-sm text-sm text-white/60">Heads up: the free play can come <b className="text-white">any day of the week</b>. It depends on the slate, and it always goes out before the game.</p>
-              <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-5 text-left">
+              <h3 className="mt-5 text-3xl font-semibold">You're in. One more step</h3>
+              <p className="mx-auto mt-2 max-w-sm text-white/70">Join the free chat in the Whop app so the free play hits your phone the second it drops. Email can land in Promotions or spam, the app can't.</p>
+              <a href={FREE_JOIN} data-cta="free_join_app" className="mt-6 inline-flex h-16 w-full max-w-sm items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black shadow-[0_0_40px_rgba(255,194,74,0.35)]">Join the free chat (no card)</a>
+              <p className="mt-2 text-sm text-white/60">{left > 0 ? `Taking you there in ${left}…` : "Opening Whop…"} Use this same email.</p>
+              <p className="mx-auto mt-4 max-w-sm text-sm text-white/50">Heads up: the free play can come <b className="text-white">any day of the week</b>. It depends on the slate, and it always goes out before the game.</p>
+              <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-5 text-left">
                 <p className="font-semibold">🔥 Want a play today?</p>
                 <p className="mt-1 text-sm text-white/70">Start Basic free for 3 days. Today's play is waiting in the app as soon as you join, and then you get one every day at {pickTime}.{saleOn() ? ` Half off your first month through Dec 31.` : ""}</p>
                 <a href={withPromo(C.checkout?.daily) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "daily", from: "free-signup" })} className="mt-4 flex h-12 items-center justify-center rounded-full bg-white font-bold text-black">Get today's play: 3 days free</a>
                 <p className="mt-2 text-xs text-white/45">{saleOn() ? `Then ${fmt(salePrice(30))} for your first month, then $30/month.` : "Then $30/month."} Cancel anytime before it renews.</p>
               </div>
-              <a href={FREE_JOIN} data-cta="free_join_app" className="mt-6 inline-flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-base font-semibold text-black">Join free in the app (no card)</a>
-              <p className="mt-2 text-xs text-white/45">{left > 0 ? `Taking you there in ${left}…` : "Opening Whop…"} Use this same email.</p>
               <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/30 bg-white/[0.03] p-5 text-left">
                 <p className="font-semibold">📲 Get it as a phone notification too (free)</p>
                 <ol className="mt-3 space-y-2 text-sm text-white/70">
