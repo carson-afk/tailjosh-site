@@ -32,8 +32,8 @@ export default function App() {
       <Hits />
       <Testimonials />
       <FreePlay />
-      <HowItWorks />
       <Plans />
+      <HowItWorks />
       <Faq />
       <Footer />
       <StickyCta />
@@ -93,9 +93,14 @@ function Nav() {
         <a href="#" className="text-xl font-bold tracking-tight">
           Tail<span className="text-gold-grad">Josh</span>
         </a>
-        <button onClick={goFree} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-black active:scale-95">
-          Free play
-        </button>
+        <div className="flex items-center gap-1">
+          <a href="#plans" data-cta="nav_plans" className="rounded-full px-3.5 py-2 text-sm font-semibold text-white/80 active:scale-95">
+            Plans
+          </a>
+          <button data-cta="nav_free" onClick={goFree} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-black active:scale-95">
+            Free play
+          </button>
+        </div>
       </div>
     </header>
   )
@@ -103,8 +108,9 @@ function Nav() {
 
 /* ---------------- hero ---------------- */
 function Hero() {
+  const fromPrice = saleOn() ? `${fmt(salePrice(30))} first month` : "$30/mo"
   return (
-    <section data-sec="hero" className="grain relative px-5 pb-14 pt-10 sm:pt-16">
+    <section data-sec="hero" className="grain relative px-5 pb-12 pt-6 sm:pb-14 sm:pt-16">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
@@ -117,48 +123,48 @@ function Hero() {
             </span>
           </BlurFade>
           <BlurFade delay={0.15}>
-            <h1 className="mt-6 text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
+            <h1 className="mt-4 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               The plays I bet,
               <br />
               <span className="text-gold-grad">a notification right to your phone every day.</span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.25}>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/65">
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-white/65 sm:mt-5 sm:text-lg">
               I'm ranked in the global top 0.1% on Polymarket. Every day at <b className="font-semibold text-white">{pickTime}</b> I send the
               plays I'm putting my own money on. No Discord, no fluff.
             </p>
           </BlurFade>
 
-          <BlurFade delay={0.35}>
-            <div className="mt-7 grid grid-cols-3 gap-2 sm:max-w-lg">
-              <MiniStat big="0.1%" label="Global rank" />
-              <MiniStat big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-white" />x</>} label="Member hit" />
-              <MiniStat big="Daily" label={pickTime} />
-            </div>
-            <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
-          </BlurFade>
-
-          <BlurFade delay={0.45}>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <BlurFade delay={0.3}>
+            <div className="mt-5 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:gap-3">
               <ShimmerButton
                 data-cta="hero_free"
                 onClick={goFree}
                 background="linear-gradient(100deg,#ffc24a,#ff7a2f)"
                 shimmerColor="#fff6d8"
-                className="h-14 w-full px-8 text-base font-semibold text-black sm:w-auto"
+                className="h-[52px] w-full px-8 text-base font-semibold text-black sm:h-14 sm:w-auto"
               >
                 Get this week's free play
               </ShimmerButton>
-              <a href="#plans" data-cta="hero_trial" className="flex h-14 items-center justify-center rounded-full border border-white/15 px-7 font-semibold text-white/90 transition hover:bg-white/5">
-                Start 3-day free trial
+              <a href="#plans" data-cta="hero_trial" className="flex h-[52px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 px-5 text-[15px] font-semibold sm:px-7 sm:text-base text-white/90 transition hover:bg-white/5 sm:h-14">
+                See plans<span className="font-normal text-white/55">· from {fromPrice}</span>
               </a>
             </div>
             {saleOn() && (
-              <a href="#plans" data-cta="hero_sale" className="mt-3 block text-sm text-white/60">
-                <b className="text-gold">{sale!.name}:</b> {sale!.percentOff}% off your first payment, through Dec 31 →
+              <a href="#plans" data-cta="hero_sale" className="mt-2.5 block text-sm text-white/60">
+                3-day free trial on every plan. <b className="text-gold">{sale!.percentOff}% off</b> your first payment through Dec 31 →
               </a>
             )}
+          </BlurFade>
+
+          <BlurFade delay={0.4}>
+            <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
+              <MiniStat big="0.1%" label="Global rank" />
+              <MiniStat big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-white" />x</>} label="Member hit" />
+              <MiniStat big="Daily" label={pickTime} />
+            </div>
+            <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
           </BlurFade>
         </div>
 
@@ -591,7 +597,9 @@ function StickyCta() {
     const onScroll = () => {
       const r = f?.getBoundingClientRect()
       const formVisible = r ? r.top < innerHeight && r.bottom > 0 : false
-      setShow(scrollY > 500 && !formVisible)
+      // Show once the hero buttons have scrolled off the screen.
+      const heroBtn = document.querySelector('[data-cta="hero_trial"]')?.getBoundingClientRect()
+      setShow((heroBtn ? heroBtn.bottom < 0 : scrollY > 500) && !formVisible)
     }
     addEventListener("scroll", onScroll, { passive: true })
     return () => removeEventListener("scroll", onScroll)
@@ -601,7 +609,10 @@ function StickyCta() {
       {show && (
         <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-ink/90 px-4 pt-3 backdrop-blur-xl md:hidden" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
-          <button data-cta="sticky_free" onClick={goFree} className="w-full rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black">Get this week's free play</button>
+          <div className="flex gap-2">
+            <button data-cta="sticky_free" onClick={goFree} className="flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black">Get this week's free play</button>
+            <a href="#plans" data-cta="sticky_plans" className="flex items-center rounded-full border border-white/15 px-5 font-semibold text-white/90">Plans</a>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
