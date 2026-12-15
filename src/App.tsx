@@ -94,9 +94,6 @@ function Nav() {
           Tail<span className="text-gold-grad">Josh</span>
         </a>
         <div className="flex items-center gap-1">
-          <button data-cta="nav_free" onClick={goFree} className="rounded-full px-3.5 py-2 text-sm font-semibold text-white/80 active:scale-95">
-            Free play
-          </button>
           <a href="#plans" data-cta="nav_plans" className="rounded-full bg-white px-4 py-2 text-sm font-bold text-black active:scale-95">
             Free trial
           </a>
