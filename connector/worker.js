@@ -238,14 +238,24 @@ async function whop(req, env, ctx) {
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
   // Analytics: credit the trial / payment / cancel to the ad that brought them, and tell Meta (StartTrial, Purchase).
+  let fx = null;
   if (changed) {
-    const fx = whopFunnel(env, c, prev, m).catch((e) => console.error("funnel", e));
+    fx = whopFunnel(env, c, prev, m).catch((e) => console.error("funnel", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(fx); else await fx;
   }
   // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
   const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
   await syncAll(env, c, enroll);
-  if (changed) await alertOwner(env, c, c.status).catch((e) => console.error("alert", e));
+  if (changed) {
+    // Trial / paid alerts name the ad that brought them. The ad is matched in whopFunnel (it waits for the
+    // /welcome page to report back), so the alert waits for that first, then sends in the background.
+    const al = (async () => {
+      if (fx && ["trial", "active"].includes(c.status)) await fx;
+      const came_from = await adSourceFor(env, c).catch(() => "");
+      await alertOwner(env, came_from ? { ...c, came_from } : c, c.status);
+    })().catch((e) => console.error("alert", e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(al); else await al;
+  }
   // Late joiner: new access on a day plays already went out -> email them today's plays.
   const PAID = ["trial", "active"];
   if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
@@ -424,6 +434,26 @@ function b64encode(u8) { let s = ""; u8.forEach((b) => (s += String.fromCharCode
 // or cfg alert_seg to point it somewhere else). Plain and easy to scan: who, what, when, what happens next.
 const PLAN_NAME = { daily: "Basic", premium: "Premium", free: "Free play of the week" };
 const MEMBERS_URL = "https://tailjosh-connector.carsonpeters77.workers.dev/members";
+// Meta sometimes sends ad names URL-encoded twice ("P3+%7C+Josh..."). Store and show them readable.
+function tidyAd(x) {
+  let s = String(x || "");
+  if (!/ /.test(s) && /%[0-9A-Fa-f]{2}|\+/.test(s)) { try { s = decodeURIComponent(s.replace(/\+/g, " ")); } catch {} }
+  return s;
+}
+// The ad (or other source) that first brought this person: their earliest credited signup/trial/payment,
+// else their visit record, else the UTMs saved on the contact. "" if nothing is known.
+async function adSourceFor(env, c) {
+  const D = await adb(env);
+  const label = (r) => r && (tidyAd(r.ad) || tidyAd(r.camp) || (r.src && r.src !== "direct" ? r.src : ""));
+  if (D && c.email) {
+    const conv = await D.prepare(`SELECT src, camp, ad FROM convs WHERE email = ? AND (ad <> '' OR camp <> '' OR (src <> '' AND src <> 'direct')) ORDER BY ts ASC LIMIT 1`).bind(c.email).first();
+    if (label(conv)) return label(conv);
+    const v = await D.prepare(`SELECT src, camp, ad FROM visitors WHERE (email = ? OR vid = ?) AND (ad <> '' OR camp <> '' OR (src <> '' AND src <> 'direct')) ORDER BY first_ts ASC LIMIT 1`).bind(c.email, c.vid || "").first();
+    if (label(v)) return label(v);
+  }
+  const u = tidyAd(c.utm_content) || tidyAd(c.utm_campaign) || c.utm_source || "";
+  return u ? u : "Direct / unknown (no ad click found)";
+}
 function alertContent(c, kind) {
   const plan = PLAN_NAME[c.plan] || "Free play of the week";
   const annual = c.plan === "premium" && c.billing === "annual";
@@ -458,7 +488,7 @@ function alertContent(c, kind) {
   };
   const a = map[kind];
   if (!a) return null;
-  const src = [c.utm_source, c.utm_campaign, c.utm_content].filter(Boolean).join(" / ");
+  const src = c.came_from || [c.utm_source, c.utm_campaign, tidyAd(c.utm_content)].filter(Boolean).join(" / ");
   const rows = [["Name", c.first_name || "(no name given)"], ["Email", c.email], ["Plan", `${plan} (${price})`], ["When", fmt(c.updated_at || Date.now())], src ? ["Came from", src] : null].filter(Boolean);
   const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#f6f5f2;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111">
@@ -958,7 +988,7 @@ async function collect(req, env) {
       ad = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?6 ELSE visitors.ad END,
       term = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?7 ELSE visitors.term END,
       camp = CASE WHEN visitors.camp = '' AND ?5 <> '' THEN ?5 ELSE visitors.camp END`)
-    .bind(vid, now, src, clip(b.utm_medium, 60), clip(b.utm_campaign, 120), clip(b.utm_content, 120), clip(b.utm_term, 120),
+    .bind(vid, now, src, clip(b.utm_medium, 60), clip(tidyAd(b.utm_campaign), 120), clip(tidyAd(b.utm_content), 120), clip(b.utm_term, 120),
       clip(b.ref, 300), clip(b.page, 300), clip(b.go, 20), device, app, String(cf.country || ""), String(cf.regionCode || ""),
       clip(ua, 400), req.headers.get("cf-connecting-ip") || "", isVisit).run();
   const evs = b.events.slice(0, 60).filter((e) => e && typeof e.t === "string");
@@ -1086,7 +1116,7 @@ async function computeStats(env, from, to) {
     D.prepare(`SELECT ts, kind, email, plan, value, src, med, camp, ad, matched FROM convs WHERE ts >= ? AND ts < ? ORDER BY ts DESC`).bind(from, to).all(),
     metaSpend(env, from, to).catch((e) => ({ error: String(e.message || e) })),
   ]);
-  const keyOf = (r) => r.ad || r.camp || (r.src === "direct" ? "Direct / unknown" : r.src);
+  const keyOf = (r) => tidyAd(r.ad) || tidyAd(r.camp) || (r.src === "direct" ? "Direct / unknown" : r.src);
   const srcOf = (r) => (r.med === "email" || r.src === "email" ? "email" : r.src || "direct");
   const byVid = new Map();
   for (const v of vis.results) byVid.set(v.vid, { ...v, secs: new Set(), scroll: 0, time: 0, plan: false, ctas: 0 });
