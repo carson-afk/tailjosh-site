@@ -46,12 +46,13 @@ export default {
       if (url.pathname === "/post" && req.method === "GET") return new Response(POST_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       if (url.pathname === "/post" && req.method === "POST") return await postPlay(req, env);
       if (url.pathname === "/cfg" && req.method === "POST") return await setCfg(req, env);
-      if (url.pathname === "/members" && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      if ((url.pathname === "/members" || url.pathname.startsWith("/members/") || url.pathname.startsWith("/experiences/")) && req.method === "GET") return new Response(MEMBERS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
       if (url.pathname === "/members" && req.method === "POST") return await members(req, env);
       if (url.pathname === "/test-sync" && req.method === "POST") return await testSync(req, url, env);
       if (url.pathname === "/alert-test" && req.method === "POST") return await alertTest(req, env);
       if (url.pathname === "/catchup-test" && req.method === "POST") return await catchupTest(req, env);
       if (url.pathname === "/free-today" && req.method === "POST") return await freeToday(req, env);
+      if (url.pathname === "/trial-welcome" && req.method === "POST") return await trialWelcomeAdmin(req, env);
       if (url.pathname === "/free-catchup-test" && req.method === "POST") return await freeCatchupTest(req, env);
       if (url.pathname === "/t" && req.method === "POST") return await collect(req, env);
       if (url.pathname === "/stats" && req.method === "GET") return new Response(STATS_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
@@ -242,14 +243,17 @@ async function whop(req, env, ctx) {
     const fx = whopFunnel(env, c, prev, m).catch((e) => console.error("funnel", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(fx); else await fx;
   }
-  // trial_ending_soon -> "your trial turns paid tomorrow" reminder (SendX tag tj-trial_ending).
-  const enroll = /trial_ending_soon/.test(type) ? "trial_ending" : changed ? c.status : null;
+  // No "trial ends tomorrow" or pre-renewal reminders (Carson 12-14): trial_ending_soon enrolls nothing.
+  const enroll = /trial_ending_soon/.test(type) ? null : changed ? c.status : null;
   await syncAll(env, c, enroll);
   if (changed) await alertOwner(env, c, c.status).catch((e) => console.error("alert", e));
   // Late joiner: new access on a day plays already went out -> email them today's plays.
   const PAID = ["trial", "active"];
   if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
     await catchUp(env, c).catch((e) => console.error("catchup", e));
+  // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
+  if (changed && c.status === "trial" && prev.status !== "trial")
+    await trialWelcome(env, c).catch((e) => console.error("trial welcome", e));
   return json({ ok: true, plan, status });
 }
 
@@ -443,7 +447,7 @@ function alertContent(c, kind) {
       head: `${who} started a 3-day free trial of ${plan} (${price} after the trial).`,
       next: ["Their trial welcome email just went out, with the 3 steps to get the Whop app.",
         `They now get ${plays} in the Whop app + by email.`,
-        c.period_end ? `Trial turns paid on ${day(c.period_end)} unless they cancel. They get a reminder the day before.` : "Trial turns paid after 3 days unless they cancel. They get a reminder the day before."] },
+        c.period_end ? `Trial turns paid on ${day(c.period_end)} unless they cancel.` : "Trial turns paid after 3 days unless they cancel."] },
     active: { emoji: "💰", subject: `${who} is now a PAID ${plan} member (${price})`,
       head: `${who} is now paying for ${plan} (${price}).`,
       next: [`Their ${plan} member emails are running (tips, no upsells).`,
@@ -471,11 +475,39 @@ ${rows.map(([k, v]) => `<tr><td style="color:#777;padding:6px 8px 6px 0;width:90
 <ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.5">${a.next.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul>
 <p style="margin:24px 0"><a href="${MEMBERS_URL}" style="background:#ffb238;color:#111;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;display:inline-block">View them on your Members page</a></p>
 <p style="color:#999;font-size:12px">Only you get this alert. Tail Josh</p></div></body></html>`;
-  return { subject: `${a.emoji} ${a.subject}`, html };
+  const push = { title: `${a.emoji} ${a.subject}`.slice(0, 120),
+    content: [c.email, `${plan} (${price})`, fmt(c.updated_at || Date.now()), src ? `From: ${src}` : ""].filter(Boolean).join(" · ").slice(0, 400) };
+  return { subject: `${a.emoji} ${a.subject}`, html, push };
 }
-async function alertOwner(env, c, kind) {
+// Instant owner alert: a Whop push notification to the company's team (Josh's Whop app).
+// SendX reviews (quarantines) most campaigns, so the email copy can arrive late; this one never waits.
+const WHOP_ALERT_EXP = "exp_5AaApAKbSS9b39";
+const WHOP_BIZ = "biz_Brou7TblrXYkaG";
+async function whopOwnerPush(env, push, target) {
+  // Whop only accepts notifications from an App API key (secret WHOP_APP_API_KEY); the company key gets 403.
+  const k = (String(env.WHOP_APP_API_KEY || "").match(/apik_[A-Za-z0-9_-]+/) || [])[0] || env.WHOP_API_KEY; // tolerate a pasted "WHOP_API_KEY=..." line
+  if (!k) return "no Whop key";
+  const r = await fetch("https://api.whop.com/api/v1/notifications", {
+    method: "POST", headers: { Authorization: `Bearer ${k}`, "Content-Type": "application/json" },
+    // Target the admin-only "Tail Josh Alerts" app experience (no product has access): tapping opens the Members page in the Whop app.
+    body: JSON.stringify({ ...((target || (await cfg(env, "alert_target"))) !== "experience" ? { account_id: WHOP_BIZ } : { experience_id: (await cfg(env, "alert_exp")) || WHOP_ALERT_EXP }), title: push.title, content: push.content }) });
+  const body = (await r.text()).slice(0, 200);
+  return r.ok ? `sent ${body}` : `failed ${r.status}: ${body}`;
+}
+async function alertOwner(env, c, kind, only, target) {
   const msg = alertContent(c, kind);
-  if (!msg || !env.SENDX_API_KEY) return { email: "skipped" };
+  if (!msg) return { email: "skipped" };
+  const [push, mail] = await Promise.all([
+    only === "email" ? "skipped" : whopOwnerPush(env, msg.push, target).catch((e) => `error ${e.message}`),
+    only === "push" ? { email: "skipped" } : alertEmail(env, c, kind, msg).catch((e) => ({ email: `error ${e.message}` })),
+  ]);
+  const out = { push, ...mail };
+  await env.CONTACTS.put("alert:last", JSON.stringify({ at: new Date().toISOString(), kind, email: c.email, ...out }), { expirationTtl: 30 * 86400 }).catch((e) => console.error("alert:last", e));
+  console.log("alert", kind, JSON.stringify(out));
+  return out;
+}
+async function alertEmail(env, c, kind, msg) {
+  if (!env.SENDX_API_KEY) return { email: "skipped" };
   const seg = (await cfg(env, "alert_seg")) || (await cfg(env, "test_seg"));
   const sender = await senderId(env);
   if (!seg || !sender) return { email: "no segment/sender" };
@@ -492,12 +524,12 @@ async function alertTest(req, env) {
     utm_source: "facebook", utm_campaign: "test alert", updated_at: new Date().toISOString(),
     period_end: new Date(Date.now() + 3 * 864e5).toISOString() };
   if (b.preview) return new Response(alertContent(c, b.kind || "lead").html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-  return json({ ok: true, ...(await alertOwner(env, c, b.kind || "lead")) });
+  return json({ ok: true, ...(await alertOwner(env, b.title ? { ...c, first_name: b.title } : c, b.kind || "lead", b.only, b.target)) });
 }
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome"];
 const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -622,7 +654,7 @@ function playLine(x) {
   if (/^\d+$/.test(odds)) odds = "+" + odds; // "115" -> "+115"
   const units = clip(x.units, 8).trim().replace(/u(nits?)?$/i, "");
   const time = clip(x.time, 40).trim();
-  return [`${emoji} ${pick}${odds ? ` (${odds})` : ""}`, units ? `${units}u` : "", time].filter(Boolean).join(" · ");
+  return [`${emoji} ${pick}${odds ? ` (${odds})` : ""}`, time].filter(Boolean).join(" · ");
 }
 function chatText(label, play, note, test, tier, lean) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
@@ -725,6 +757,31 @@ async function sendToOne(env, c, m) {
     body: JSON.stringify({ name: m.name, subject: m.subject, sender, previewText: m.preview || "", htmlCode: m.html, scheduleType: 1, includedTags: [tagId] }) });
   if (!r.ok) return `failed ${r.status}: ${(await r.text()).slice(0, 200)}`;
   return "sent";
+}
+
+// Backup trial welcome: sent by the worker only while cfg trial_welcome is "on" (SendX trial workflow down).
+// Template lives in KV tpl:trial_welcome ({subject, preview, html}), set with POST /trial-welcome. Once per person.
+async function trialWelcome(env, c, force) {
+  if (!force && (await cfg(env, "trial_welcome")) !== "on") return { trial_welcome: "off" };
+  const t = await env.CONTACTS.get("tpl:trial_welcome", "json");
+  if (!t || !t.html) return { trial_welcome: "no template" };
+  const k = `tw:${c.email}`;
+  if (!force && (await env.CONTACTS.get(k))) return { trial_welcome: "already sent" };
+  const res = await sendToOne(env, c, { name: `TRIAL WELCOME ${c.email} ${new Date().toISOString()}`, subject: t.subject, preview: t.preview, html: t.html });
+  if (res === "sent" && !force) await env.CONTACTS.put(k, "1", { expirationTtl: 30 * 86400 });
+  console.log("trial welcome", c.email, res);
+  return { trial_welcome: res };
+}
+// POST /trial-welcome {key, subject, preview, html} saves the template; {key, show:true} shows it;
+// {key, test:true, email?, first_name?} sends it to one address (default Carson's test inbox).
+async function trialWelcomeAdmin(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  if (b.html) await env.CONTACTS.put("tpl:trial_welcome", JSON.stringify({ subject: clip(b.subject, 200), preview: clip(b.preview, 200), html: String(b.html).slice(0, 60000) }));
+  const t = (await env.CONTACTS.get("tpl:trial_welcome", "json")) || {};
+  const out = { ok: true, on: (await cfg(env, "trial_welcome")) === "on", subject: t.subject, html_len: (t.html || "").length };
+  if (b.test) out.test = await trialWelcome(env, { email: String(b.email || "carsonpeters77@gmail.com").toLowerCase(), first_name: b.first_name || "Test", plan: "daily" }, true);
+  return json(out);
 }
 
 // Free-list emails sent today (from /post free, or registered with /free-today for emails sent in the SendX UI).
@@ -837,7 +894,7 @@ d.innerHTML='<button type="button" class="x">remove</button><label>Sport</label>
 d.querySelector(".sp").value=last;d.querySelector(".x").onclick=()=>{if(document.querySelectorAll("#plays .card").length>1){d.remove();pv()}};
 let auto=true;d.querySelector(".sp").onchange=()=>{auto=false};d.querySelector(".pk").addEventListener("input",e=>{if(!auto)return;const g=guess(e.target.value);if(g)d.querySelector(".sp").value=g});d.oninput=d.onchange=pv;$("plays").appendChild(d);pv()}
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
-function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),u?u+"u":"",x.time].filter(Boolean).join(" · ")}
+function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
 $("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"BASIC PLAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Basic and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
