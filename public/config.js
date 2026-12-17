@@ -8,11 +8,24 @@ window.TJ_CONFIG = {
   // or your email/SMS platform's form endpoint.
   leadEndpoint: "https://tailjosh-connector.carsonpeters77.workers.dev/lead",
 
-  // Checkout links for each plan (from your payment platform). Blank = button scrolls to the form.
+  // Checkout buttons open our own checkout page (tailjosh.com/checkout/), which shows Whop's
+  // embedded checkout for these plan IDs. After the card is in, people land on /welcome/.
   checkout: {
-    daily: "https://whop.com/tailjosh-com/the-daily-7b",          // $30/mo, 3-day free trial
-    premiumMonthly: "https://whop.com/tailjosh-com/premium-ba-6809", // $49.99/mo, 3-day free trial
-    premiumAnnual: "https://whop.com/tailjosh-com/premium-ba-6809"   // $349/yr, 3-day free trial
+    daily: "/checkout/?plan=daily",                         // Basic $30/mo, 3-day free trial
+    premiumMonthly: "/checkout/?plan=premium",              // $49.99/mo, 3-day free trial
+    premiumAnnual: "/checkout/?plan=premium&billing=annual" // $349/yr, 3-day free trial
+  },
+  // Whop plan IDs (Whop dashboard > Checkout links). Used by /checkout/.
+  planIds: {
+    daily: "plan_esXilpmEjUCrO",
+    premiumMonthly: "plan_TQDJUAlm8FrSz",
+    premiumAnnual: "plan_GnEXjBnAJVP1y"
+  },
+  // Whop's own checkout pages, used only if a plan ID above is missing.
+  checkoutFallback: {
+    daily: "https://whop.com/tailjosh-com/the-daily-7b",
+    premiumMonthly: "https://whop.com/tailjosh-com/premium-ba-6809",
+    premiumAnnual: "https://whop.com/tailjosh-com/premium-ba-6809"
   },
 
   // Sale. While now < ends, the site shows the sale banner, countdown and sale prices,

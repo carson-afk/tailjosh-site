@@ -65,9 +65,9 @@ export function track(evt: "Lead" | "InitiateCheckout", data: Record<string, str
   if (w.tjEv) evt === "Lead" ? w.tjEv("lead", data.content_name || "free_play") : w.tjEv("plan_click", data.from ? data.content_name + ":" + data.from : data.content_name)
 }
 
-// Carry the ad's UTM tags onto Whop checkout links, so Whop shows which ad brought each sale.
+// Carry the ad's UTM tags onto checkout links (ours and Whop's), so Whop shows which ad brought each sale.
 document.addEventListener("click", (e) => {
-  const a = (e.target as Element | null)?.closest?.("a[href*='whop.com']") as HTMLAnchorElement | null
+  const a = (e.target as Element | null)?.closest?.("a[href*='whop.com'],a[href^='/checkout/']") as HTMLAnchorElement | null
   if (!a) return
   try {
     const u = new URL(a.href)
