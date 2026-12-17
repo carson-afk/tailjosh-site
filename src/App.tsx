@@ -94,9 +94,9 @@ function Nav() {
           Tail<span className="text-gold-grad">Josh</span>
         </a>
         <div className="flex items-center gap-1">
-          <a href="#plans" data-cta="nav_plans" className="rounded-full bg-white px-4 py-2 text-sm font-bold text-black active:scale-95">
-            Free trial
-          </a>
+          <button data-cta="nav_free" onClick={goFree} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-black active:scale-95">
+            Free play
+          </button>
         </div>
       </div>
     </header>
@@ -108,73 +108,69 @@ function Hero() {
   const on = saleOn()
   const basic = on ? fmt(salePrice(30)) : "$30"
   const prem = on ? fmt(salePrice(49.99)) : "$49.99"
+  const trialHref = withPromo(C.checkout?.premiumMonthly) || "#plans"
   return (
     <section data-sec="hero" className="grain relative px-5 pb-12 pt-6 sm:pb-14 sm:pt-16">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
-          <BlurFade delay={0.05}>
+          <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80">
               <span className="grid h-6 w-6 place-items-center rounded-full bg-[#2f5cff]">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="white" strokeWidth="2.6"><path d="M4 5l16 4-16 4 16 4-16 4" /></svg>
               </span>
               Polymarket <b className="font-semibold text-white">{badge}</b>
             </span>
-          </BlurFade>
-          <BlurFade delay={0.15}>
+          </div>
+          <div>
             <h1 className="mt-4 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               The plays I bet,
               <br />
               <span className="text-gold-grad">a notification right to your phone every day.</span>
             </h1>
-          </BlurFade>
-          <BlurFade delay={0.25}>
+          </div>
+          <div>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-white/65 sm:mt-5 sm:text-lg">
               I'm ranked in the global top 0.1% on Polymarket. Every day at <b className="font-semibold text-white">{pickTime}</b> I send the
               plays I'm putting my own money on. No Discord, no fluff.
             </p>
-          </BlurFade>
+          </div>
 
-          <BlurFade delay={0.3}>
-            <div className="mt-5 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:gap-3">
-              <a href="#plans" data-cta="hero_trial" className="block sm:w-auto">
-                <ShimmerButton
-                  background="linear-gradient(100deg,#ffc24a,#ff7a2f)"
-                  shimmerColor="#fff6d8"
-                  className="pointer-events-none h-[52px] w-full px-8 text-base font-semibold text-black sm:h-14 sm:w-auto"
-                >
-                  Start your 3-day free trial
-                </ShimmerButton>
-              </a>
-              <button data-cta="hero_free" onClick={goFree} className="flex h-[48px] items-center justify-center whitespace-nowrap rounded-full border border-white/15 px-6 text-[15px] font-semibold text-white/85 transition hover:bg-white/5 sm:h-14 sm:text-base">
-                Or get this week's free play
-              </button>
-            </div>
+          <div>
+            <a
+              href={trialHref}
+              data-cta="hero_trial"
+              onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "hero" }) }}
+              className="mt-5 flex h-14 w-full items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black shadow-[0_0_40px_rgba(255,170,60,0.3)] active:scale-[.98] sm:mt-7 sm:w-auto sm:px-10"
+            >
+              Start your 3-day free trial
+            </a>
+            <p className="mt-2 text-center text-[13px] text-white/55 sm:text-left">$0 today.</p>
             {on && (
-              <a href="#plans" data-cta="hero_sale" className="mt-2.5 block text-sm text-white/60">
-                $0 for 3 days, then <b className="text-white">Basic {basic}</b> or <b className="text-white">Premium {prem}</b> your first month. <b className="text-gold">{sale!.percentOff}% off</b> through Dec 31 →
+              <a href="#plans" data-cta="hero_sale" className="mt-3 block text-center text-sm text-white/60 sm:text-left">
+                Then Premium <b className="text-white">{prem}</b> your first month (<b className="text-gold">{sale!.percentOff}% off</b> through Dec 31). Or see Basic, {basic} first month →
               </a>
             )}
             {!on && (
-              <a href="#plans" data-cta="hero_sale" className="mt-2.5 block text-sm text-white/60">
-                $0 for 3 days, then Basic {basic}/mo or Premium {prem}/mo. Cancel anytime →
+              <a href="#plans" data-cta="hero_sale" className="mt-3 block text-center text-sm text-white/60 sm:text-left">
+                Then Premium {prem}/mo. Or see Basic, {basic}/mo →
               </a>
             )}
-          </BlurFade>
+          </div>
 
-          <BlurFade delay={0.4}>
+          <div>
             <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
               <MiniStat big="0.1%" label="Global rank" />
               <MiniStat big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-white" />x</>} label="Member hit" />
               <MiniStat big="Daily" label={pickTime} />
             </div>
             <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
-          </BlurFade>
+          </div>
         </div>
 
-        <BlurFade delay={0.3} className="flex justify-center">
+        <div className="flex justify-center">
           <Phone />
-        </BlurFade>
+        </div>
       </div>
     </section>
   )
@@ -331,7 +327,7 @@ function Plans() {
       <div className="mx-auto max-w-4xl">
         <SectionHead kicker="Plans" title="Pick your plan" sub={on ? `${sale!.name}: ${sale!.percentOff}% off your first payment on every plan, through Dec 31. Every plan still starts with a 3-day free trial.` : "Every plan starts with a 3-day free trial. Cancel before it ends and you pay nothing."} />
         <div className="mt-8 grid gap-4 md:grid-cols-2">
-          <BlurFade inView>
+          <BlurFade inView className="order-2 md:order-1">
             <PlanCard
               name="Basic"
               price={on ? fmt(salePrice(30)) : "$30"}
@@ -342,7 +338,7 @@ function Plans() {
               fine={on ? `3-day free trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
           </BlurFade>
-          <BlurFade inView delay={0.1}>
+          <BlurFade inView delay={0.1} className="order-1 md:order-2">
             <PlanCard
               featured
               name="Premium"
@@ -382,7 +378,7 @@ function PlanCard(p: { name: string; price: string; was?: string; per: string; i
   return (
     <div className={cn("relative flex h-full flex-col overflow-hidden rounded-3xl border p-6", p.featured ? "border-gold/30 bg-gradient-to-b from-[#1d1710] to-panel2" : "border-white/10 bg-panel2")}>
       {p.featured && <BorderBeam size={120} duration={7} colorFrom="#ffc24a" colorTo="#ff7a2f" />}
-      {p.featured && <span className="absolute right-5 top-5 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-gold">Most plays</span>}
+      {p.featured && <span className="absolute right-5 top-5 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-gold">Most members pick this</span>}
       <div className="text-lg font-bold">{p.name}</div>
       {p.was && <div className="mt-2 inline-flex w-fit rounded-full bg-gradient-to-r from-gold to-ember px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-black">{sale?.name} · {sale?.percentOff}% off</div>}
       {p.toggle}
@@ -395,6 +391,7 @@ function PlanCard(p: { name: string; price: string; was?: string; per: string; i
         {p.was && <s className="text-xl text-white/35">{p.was}</s>}
         <span className="text-white/50">{p.per}</span>
       </div>
+      <p className="mt-2 text-sm font-semibold text-gold">$0 today.</p>
       <ul className="mb-6 mt-5 flex-1 space-y-3">
         {p.items.map((i) => (
           <li key={i} className="flex gap-3 text-white/80">
@@ -447,7 +444,7 @@ function FreePlay() {
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState(false)
   const [, setSmsOk] = useState(false)
-  const [left, setLeft] = useState(6)
+  const [left, setLeft] = useState(20)
   // After signup, send people straight to the free Whop join page so they get app alerts.
   useEffect(() => {
     if (!done) return
@@ -513,17 +510,17 @@ function FreePlay() {
           ) : (
             <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="py-6 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-r from-gold to-ember text-3xl text-black">✓</div>
-              <h3 className="mt-5 text-3xl font-semibold">You're in. One more step</h3>
-              <p className="mx-auto mt-2 max-w-sm text-white/70">Join the free chat in the Whop app so the free play hits your phone the second it drops. Email can land in Promotions or spam, the app can't.</p>
-              <a href={FREE_JOIN} data-cta="free_join_app" className="mt-6 inline-flex h-16 w-full max-w-sm items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black shadow-[0_0_40px_rgba(255,194,74,0.35)]">Join the free chat (no card)</a>
-              <p className="mt-2 text-sm text-white/60">{left > 0 ? `Taking you there in ${left}…` : "Opening Whop…"} Use this same email.</p>
-              <p className="mx-auto mt-4 max-w-sm text-sm text-white/50">Heads up: the free play can come <b className="text-white">any day of the week</b>. It depends on the slate, and it always goes out before the game.</p>
-              <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-5 text-left">
-                <p className="font-semibold">🔥 Want a play today?</p>
-                <p className="mt-1 text-sm text-white/70">Start Basic free for 3 days. Today's play is waiting in the app as soon as you join, and then you get one every day at {pickTime}.{saleOn() ? ` Half off your first month through Dec 31.` : ""}</p>
-                <a href={withPromo(C.checkout?.daily) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "daily", from: "free-signup" })} className="mt-4 flex h-12 items-center justify-center rounded-full bg-white font-bold text-black">Get today's play: 3 days free</a>
-                <p className="mt-2 text-xs text-white/45">{saleOn() ? `Then ${fmt(salePrice(30))} for your first month, then $30/month.` : "Then $30/month."} Cancel anytime before it renews.</p>
+              <h3 className="mt-5 text-3xl font-semibold">You're in.</h3>
+              <p className="mx-auto mt-2 max-w-sm text-white/70">Heads up: the free tier is <b className="text-white">one pick a week</b>. Want plays every day? You can start a 3-day free trial right now.</p>
+              <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-5 text-left">
+                <p className="font-semibold">🔥 Get Josh's plays every day</p>
+                <p className="mt-1 text-sm text-white/70">Premium: minimum 2 plays a day, Josh's notes, and extra plays on NFL Sundays and fight nights. $0 for 3 days.{saleOn() ? ` Half off your first month through Dec 31.` : ""}</p>
+                <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "premiumMonthly", from: "free-signup" })} data-cta="thanks_trial" className="mt-4 flex h-14 items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember font-bold text-black">Start your 3-day free trial</a>
+                <p className="mt-2 text-xs text-white/45">{saleOn() ? `Then ${fmt(salePrice(49.99))} for your first month, then $49.99/month.` : "Then $49.99/month."} Cancel anytime before it renews.</p>
               </div>
+              <a href={FREE_JOIN} data-cta="free_join_app" className="mt-5 inline-flex h-12 w-full max-w-sm items-center justify-center rounded-full border border-white/25 font-bold text-white">Just the free play: join the free chat (no card)</a>
+              <p className="mt-2 text-sm text-white/60">{left > 0 ? `Sticking with free? Taking you to the free chat in ${left}…` : "Opening Whop…"} Use this same email.</p>
+              <p className="mx-auto mt-4 max-w-sm text-sm text-white/50">Heads up: the free play can come <b className="text-white">any day of the week</b>. It depends on the slate, and it always goes out before the game.</p>
               <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-gold/30 bg-white/[0.03] p-5 text-left">
                 <p className="font-semibold">📲 Get it as a phone notification too (free)</p>
                 <ol className="mt-3 space-y-2 text-sm text-white/70">
@@ -602,7 +599,7 @@ function StickyCta() {
       const r = f?.getBoundingClientRect()
       const formVisible = r ? r.top < innerHeight && r.bottom > 0 : false
       // Show once the hero buttons have scrolled off the screen.
-      const heroBtn = document.querySelector('[data-cta="hero_free"]')?.getBoundingClientRect()
+      const heroBtn = document.querySelector('[data-cta="hero_trial"]')?.getBoundingClientRect()
       setShow((heroBtn ? heroBtn.bottom < 0 : scrollY > 500) && !formVisible)
     }
     addEventListener("scroll", onScroll, { passive: true })
@@ -614,8 +611,7 @@ function StickyCta() {
         <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-ink/90 px-4 pt-3 backdrop-blur-xl md:hidden" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
           <div className="flex gap-2">
-            <a href="#plans" data-cta="sticky_plans" className="flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 text-center font-semibold text-black">Start 3-day free trial</a>
-            <button data-cta="sticky_free" onClick={goFree} className="flex items-center whitespace-nowrap rounded-full border border-white/15 px-4 font-semibold text-white/90">Free play</button>
+            <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} data-cta="sticky_plans" onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "sticky" }) }} className="flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 text-center font-semibold text-black">Start your 3-day free trial</a>
           </div>
         </motion.div>
       )}
