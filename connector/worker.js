@@ -797,6 +797,7 @@ ${blocks}
 async function catchUp(env, c, force) {
   const posts = await todaysPosts(env, c.plan);
   if (!posts.length) return { catchup: "nothing posted today" };
+  if (!force && pastCutoff()) return { catchup: "after 7 PM PT cutoff" };
   const sentKey = `cu:${etDay()}:${c.email}:${c.plan}`;
   if (!force && (await env.CONTACTS.get(sentKey))) return { catchup: "already sent" };
   const msg = catchupEmail(c, posts);
@@ -805,6 +806,12 @@ async function catchUp(env, c, force) {
   if (res !== "sent") return { catchup: res };
   await env.CONTACTS.put(sentKey, "1", { expirationTtl: 2 * 86400 });
   return { catchup: "sent", posts: posts.length };
+}
+// Catch-up cutoff (Carson): the last games usually start around 7 PM PT, so nobody who joins
+// at or after 7 PM Pacific gets that day's catch-up email (paid or free).
+function pastCutoff() {
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  return h >= 19;
 }
 // Send one email to one person now. SendX REST can only send campaigns to lists/tags/segments,
 // so the person gets a one-time tag. (Single-recipient REST sends have not been held for review.)
@@ -865,6 +872,7 @@ async function freeCatchUp(env, c, force) {
   const cur = (await env.CONTACTS.get("today:freemail", "json")) || {};
   const emails = cur.day === etDay() ? cur.emails || [] : [];
   if (!emails.length) return { free_catchup: "nothing sent to the free list today" };
+  if (!force && pastCutoff()) return { free_catchup: "after 7 PM PT cutoff" };
   const out = [];
   for (let i = 0; i < emails.length; i++) {
     const k = `fc:${etDay()}:${c.email}:${i}`;
