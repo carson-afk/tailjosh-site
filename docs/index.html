@@ -28,6 +28,11 @@
 <link rel="icon" href="/assets/favicon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <script src="/config.js"></script>
+  <!-- Warm up the on-site checkout so it opens fast when someone taps a trial button. -->
+  <link rel="preconnect" href="https://cdn.whop.com" />
+  <link rel="preconnect" href="https://whop.com" />
+  <link rel="prefetch" href="https://cdn.whop.com/elements/amber/elements.js" />
+  <link rel="prefetch" href="/checkout/" />
   <script type="module" crossorigin src="/assets/index-iMlxwLQH.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-Dl_DZoUm.js">
   <link rel="stylesheet" crossorigin href="/assets/index-DCfMP64d.css">
