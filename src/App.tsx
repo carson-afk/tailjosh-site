@@ -124,9 +124,9 @@ function Hero() {
           </BlurFade>
           <BlurFade delay={0.15}>
             <h1 className="mt-4 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
-              The plays I bet,
+              Stop guessing.
               <br />
-              <span className="text-gold-grad">a notification right to your phone every day.</span>
+              <span className="text-gold-grad">Tail my plays, sent right to your phone.</span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.25}>
@@ -301,7 +301,7 @@ function SlipCard({ h, onOpen }: { h: (typeof hits)[number]; onOpen: (s: string)
 function HowItWorks() {
   const steps = [
     { n: "01", t: "Start free", d: "Grab the weekly free play, or start the 3-day free trial. No Discord needed." },
-    { n: "02", t: "Get the notification", d: `A notification goes right to your phone (Whop app) and the play hits your inbox at ${pickTime}: the game, the line, and why I like it.` },
+    { n: "02", t: "Get the notification", d: `A notification goes right to your phone and the play hits your inbox at ${pickTime}: the game, the line, and why I like it.` },
     { n: "03", t: "Tail it", d: "Bet it wherever it's legal for you, or don't. Cancel anytime in a couple of taps." },
   ]
   return (
@@ -440,7 +440,7 @@ function Testimonials() {
             </BlurFade>
           ))}
         </div>
-        <p className="mt-5 text-center text-xs text-white/55">Real customers who bought picks from Josh before launch, in their own words. Individual results vary.</p>
+        <p className="mt-5 text-center text-xs text-white/55">Real customers who bought picks from Josh, in their own words. Individual results vary.</p>
       </div>
     </section>
   )
@@ -551,7 +551,7 @@ const CONSENT =
 /* ---------------- faq ---------------- */
 function Faq() {
   const qa = [
-    ["What do I actually get?", "A notification right to your phone (Whop app) every day, plus an email with the play: the game, the bet, the line, and why I like it. Basic gets a minimum of 1 play a day, plus bonus plays on big slates. Premium gets everything in Basic plus a minimum of 2 plays a day, Josh's notes, extra plays on NFL Sundays and fight nights, and a direct line to me."],
+    ["What do I actually get?", "A notification right to your phone every day, plus an email with the play: the game, the bet, the line, and why I like it. Basic gets a minimum of 1 play a day, plus bonus plays on big slates. Premium gets everything in Basic plus a minimum of 2 plays a day, Josh's notes, extra plays on NFL Sundays and fight nights, and a direct line to me."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
