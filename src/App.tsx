@@ -115,9 +115,8 @@ function Hero() {
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
           <BlurFade delay={0.05}>
-            <span className="relative inline-flex items-center gap-2 rounded-full border border-[#2f5cff]/40 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80 shadow-[0_0_22px_rgba(47,92,255,0.45)]">
-              <span className="pointer-events-none absolute -inset-[3px] animate-pulse rounded-full ring-2 ring-[#5b7fff]/60" />
-              <BorderBeam size={60} duration={5} colorFrom="#7aa0ff" colorTo="#ffc24a" className="rounded-full" />
+            <span className="relative inline-flex items-center gap-2 rounded-full border border-[#2f5cff]/40 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80 shadow-[0_0_12px_rgba(47,92,255,0.25)]">
+              <span className="pointer-events-none absolute -inset-[3px] rounded-full ring-1 ring-[#5b7fff]/40" />
               <span className="grid h-6 w-6 place-items-center rounded-full bg-[#2f5cff]">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="white" strokeWidth="2.6"><path d="M4 5l16 4-16 4 16 4-16 4" /></svg>
               </span>
@@ -143,8 +142,9 @@ function Hero() {
               href={trialHref}
               data-cta="hero_trial"
               onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "hero" }) }}
-              className="mt-5 flex h-14 w-full items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black shadow-[0_0_40px_rgba(255,170,60,0.3)] active:scale-[.98] sm:mt-7 sm:w-auto sm:px-10"
+              className="relative isolate mt-5 flex h-14 w-full items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black active:scale-[.98] sm:mt-7 sm:w-auto sm:px-10"
             >
+              <TrialGlow />
               Start your 3-day free trial
             </a>
             <p className="mt-2 text-center text-[13px] text-white/55 sm:text-left">$0 today.</p>
@@ -178,19 +178,27 @@ function Hero() {
   )
 }
 
+// Slow pulsing gold-to-orange ring behind the trial buttons: the only constant motion near the top.
+function TrialGlow() {
+  return (
+    <>
+      <span aria-hidden className="pointer-events-none absolute -inset-[5px] -z-10 rounded-full bg-gradient-to-r from-[#ffe28a] via-gold to-ember opacity-80 blur-[10px] animate-[trialpulse_2.4s_ease-in-out_infinite]" />
+      <span aria-hidden className="pointer-events-none absolute -inset-[4px] -z-10 rounded-full border-2 border-[#ffd36b] animate-[trialpulse_2.4s_ease-in-out_infinite]" />
+    </>
+  )
+}
+
 function MiniStat({ big, label, glow, tone }: { big: ReactNode; label: string; glow?: boolean; tone?: "ember" | "soft" }) {
   if (glow)
     return (
-      <div className="relative rounded-2xl bg-gradient-to-br from-gold to-ember p-3 text-black shadow-[0_0_28px_rgba(255,170,60,0.55)]">
-        <span className="pointer-events-none absolute inset-0 animate-pulse rounded-2xl ring-2 ring-gold/70 ring-offset-2 ring-offset-ink" />
+      <div className="relative rounded-2xl bg-gradient-to-br from-gold to-ember p-3 text-black shadow-[0_0_14px_rgba(255,170,60,0.3)]">
         <div className="text-[22px] font-bold leading-tight tracking-tight sm:text-[28px]">{big}</div>
         <div className="mt-0.5 text-xs font-semibold text-black/70">{label}</div>
       </div>
     )
   if (tone === "ember")
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-[#ff5a3c]/60 bg-gradient-to-br from-[#3a140c] to-[#1a0b08] p-3 shadow-[0_0_24px_rgba(255,90,60,0.4)]">
-        <BorderBeam size={70} duration={6} colorFrom="#ff7a2f" colorTo="#ff3d5a" />
+      <div className="relative overflow-hidden rounded-2xl border border-[#ff5a3c]/60 bg-gradient-to-br from-[#3a140c] to-[#1a0b08] p-3 shadow-[0_0_12px_rgba(255,90,60,0.2)]">
         <div className="text-2xl font-bold tracking-tight text-[#ff8a5c] sm:text-[28px]">{big}</div>
         <div className="mt-0.5 text-xs font-semibold text-[#ffb59a]">{label}</div>
       </div>
@@ -636,7 +644,7 @@ function StickyCta() {
         <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-ink/90 px-4 pt-3 backdrop-blur-xl md:hidden" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
           <div className="flex gap-2">
-            <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} data-cta="sticky_plans" onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "sticky" }) }} className="flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 text-center font-semibold text-black">Start your 3-day free trial</a>
+            <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} data-cta="sticky_plans" onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "sticky" }) }} className="relative isolate flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 text-center font-semibold text-black"><TrialGlow />Start your 3-day free trial</a>
           </div>
         </motion.div>
       )}
