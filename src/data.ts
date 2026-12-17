@@ -25,7 +25,7 @@ export type Quote = { name: string; text: string; detail?: string; note?: string
 
 // Real customers who paid for Josh's picks before launch, in their own words, used with permission.
 export const quotes: Quote[] = [
-  { name: "Colby", text: "I started using Josh's picks for football and was already seeing profits. But once NHL season started, the picks became unstoppable. I haven't looked back since. The consistency has been incredible, and I'm glad I got on board." },
+  { name: "Colby", photo: "assets/faces/colby.webp", text: "I started using Josh's picks for football and was already seeing profits. But once NHL season started, the picks became unstoppable. I haven't looked back since. The consistency has been incredible, and I'm glad I got on board." },
   { name: "Jack", photo: "assets/faces/jack.webp", text: "I've tried different picks and strategies, but Josh's picks are the only ones I genuinely trust. The formula speaks for itself, and the results have made me a believer. When it comes to sports picks, I'm sticking with what works." },
   { name: "Deon", photo: "assets/faces/deon.webp", text: "I made back the cost of my entire annual subscription on my very first day betting with Josh. That alone told me I made the right decision. I couldn't be happier with the value." },
 ]
