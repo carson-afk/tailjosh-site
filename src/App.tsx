@@ -115,7 +115,9 @@ function Hero() {
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
           <BlurFade delay={0.05}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80">
+            <span className="relative inline-flex items-center gap-2 rounded-full border border-[#2f5cff]/40 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80 shadow-[0_0_22px_rgba(47,92,255,0.45)]">
+              <span className="pointer-events-none absolute -inset-[3px] animate-pulse rounded-full ring-2 ring-[#5b7fff]/60" />
+              <BorderBeam size={60} duration={5} colorFrom="#7aa0ff" colorTo="#ffc24a" className="rounded-full" />
               <span className="grid h-6 w-6 place-items-center rounded-full bg-[#2f5cff]">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="white" strokeWidth="2.6"><path d="M4 5l16 4-16 4 16 4-16 4" /></svg>
               </span>
@@ -161,8 +163,8 @@ function Hero() {
           <BlurFade delay={0.4}>
             <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
               <MiniStat glow big="Top 0.1%" label="Global rank, Polymarket" />
-              <MiniStat big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-white" />x</>} label="Member hit" />
-              <MiniStat big="Daily" label={pickTime} />
+              <MiniStat tone="ember" big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-[#ff8a5c]" />x</>} label="Member hit" />
+              <MiniStat tone="soft" big="Daily" label={pickTime} />
             </div>
             <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
           </BlurFade>
@@ -176,13 +178,28 @@ function Hero() {
   )
 }
 
-function MiniStat({ big, label, glow }: { big: ReactNode; label: string; glow?: boolean }) {
+function MiniStat({ big, label, glow, tone }: { big: ReactNode; label: string; glow?: boolean; tone?: "ember" | "soft" }) {
   if (glow)
     return (
       <div className="relative rounded-2xl bg-gradient-to-br from-gold to-ember p-3 text-black shadow-[0_0_28px_rgba(255,170,60,0.55)]">
         <span className="pointer-events-none absolute inset-0 animate-pulse rounded-2xl ring-2 ring-gold/70 ring-offset-2 ring-offset-ink" />
         <div className="text-[22px] font-bold leading-tight tracking-tight sm:text-[28px]">{big}</div>
         <div className="mt-0.5 text-xs font-semibold text-black/70">{label}</div>
+      </div>
+    )
+  if (tone === "ember")
+    return (
+      <div className="relative overflow-hidden rounded-2xl border border-[#ff5a3c]/60 bg-gradient-to-br from-[#3a140c] to-[#1a0b08] p-3 shadow-[0_0_24px_rgba(255,90,60,0.4)]">
+        <BorderBeam size={70} duration={6} colorFrom="#ff7a2f" colorTo="#ff3d5a" />
+        <div className="text-2xl font-bold tracking-tight text-[#ff8a5c] sm:text-[28px]">{big}</div>
+        <div className="mt-0.5 text-xs font-semibold text-[#ffb59a]">{label}</div>
+      </div>
+    )
+  if (tone === "soft")
+    return (
+      <div className="rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/[.08] to-transparent p-3 shadow-[inset_0_0_18px_rgba(255,194,74,0.08)]">
+        <div className="text-2xl font-semibold tracking-tight text-gold sm:text-[28px]">{big}</div>
+        <div className="mt-0.5 text-xs text-white/60">{label}</div>
       </div>
     )
   return (
