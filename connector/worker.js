@@ -121,6 +121,8 @@ async function lead(req, env, cors, ctx) {
     created_at: prev.created_at || now,
     updated_at: now,
   };
+  // A fresh trial / payment after a scheduled cancel means they're back: forget the old cancel.
+  if (/uncancel|cancel_unscheduled/.test(type) || (["trial", "active"].includes(status) && prev.status !== status)) delete c.cancel_scheduled_at;
   await putContact(env, c);
   const isNew = !prev.email;
   // Tell Meta about the signup from the server too, so ad blockers can't hide it.
@@ -219,6 +221,25 @@ async function whop(req, env, ctx) {
   if (!email) { console.error("No email for membership", m.id); return json({ ok: true, warn: "no email" }); }
 
   const prev = (await getContact(env, email)) || {};
+  // Banned / blocked people (cfg "blocked", comma-separated emails): keep their record quiet. No owner alerts,
+  // no emails or win-backs, no ad credit, no catch-up. Carson 12-17 (maine9933 alert after his trial ran out).
+  const blocked = (await cfg(env, "blocked")).toLowerCase().split(/[\s,]+/).filter(Boolean);
+  if (blocked.includes(email)) {
+    await putContact(env, { ...prev, email, plan, status, blocked: true, updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() });
+    return json({ ok: true, ignored: "blocked" });
+  }
+  // They turned off auto-renew (cancel at period end). Alert now, when they actually cancel, not days later when
+  // access runs out. Their status stays trial/active until Whop ends the membership.
+  if (/cancel_scheduled/.test(type)) {
+    if (prev.cancel_scheduled_at) return json({ ok: true, already: "cancel_scheduled" });
+    const c = { ...prev, email, plan, first_name: prev.first_name || (name || "").split(" ")[0] || "",
+      period_end: m.current_period_end || m.renewal_period_end || prev.period_end || "",
+      cancel_scheduled_at: new Date().toISOString(), updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() };
+    await putContact(env, c);
+    const al = alertOwner(env, { ...c, status: prev.status || status }, "cancel_scheduled").catch((e) => console.error("alert", e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(al); else await al;
+    return json({ ok: true, plan, cancel_scheduled: true });
+  }
   // Someone with two memberships (e.g. upgraded Basic -> Premium): keep the best one active.
   if (prev.plan === "premium" && plan === "daily" && RANK[prev.status] >= RANK.trial && status === "canceled") {
     return json({ ok: true, kept: "premium" });
@@ -236,6 +257,8 @@ async function whop(req, env, ctx) {
     created_at: prev.created_at || now,
     updated_at: now,
   };
+  // A fresh trial / payment after a scheduled cancel means they're back: forget the old cancel.
+  if (/uncancel|cancel_unscheduled/.test(type) || (["trial", "active"].includes(status) && prev.status !== status)) delete c.cancel_scheduled_at;
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
   // Analytics: credit the trial / payment / cancel to the ad that brought them, and tell Meta (StartTrial, Purchase).
@@ -253,6 +276,8 @@ async function whop(req, env, ctx) {
     const al = (async () => {
       if (fx && ["trial", "active"].includes(c.status)) await fx;
       const came_from = await adSourceFor(env, c).catch(() => "");
+      // Already told Josh when they cancelled (cancel_scheduled); access just ran out now, so stay quiet.
+      if (c.status === "canceled" && prev.cancel_scheduled_at) return;
       await alertOwner(env, came_from ? { ...c, came_from } : c, c.status);
     })().catch((e) => console.error("alert", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(al); else await al;
@@ -486,6 +511,10 @@ function alertContent(c, kind) {
     past_due: { emoji: "⚠️", subject: `Card failed: ${who} (${plan})`,
       head: `${who}'s ${plan} payment failed.`,
       next: ["The card-failed emails are going out (3 emails with the update-card link).", "Whop retries the card automatically."] },
+    cancel_scheduled: { emoji: "❌", subject: `Cancelled: ${who} (${plan}${c.status === "trial" ? " trial" : ""})`,
+      head: `${who} cancelled ${plan}${c.status === "trial" ? " during the free trial" : ""}.`,
+      next: [c.period_end ? `They keep access until ${day(c.period_end)}, then it ends. Nothing more is charged.` : "They keep access until the end of what they have, then it ends. Nothing more is charged.",
+        "The win-back emails start when their access ends. You won't get a second alert then."] },
     canceled: { emoji: "❌", subject: `Cancelled: ${who} (${plan})`,
       head: `${who} cancelled ${plan}.`,
       next: ["They lose access in Whop at the end of what they paid for.", "The win-back emails are going out (they stay on your email list)."] },
@@ -559,8 +588,8 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome"];
-const CFG_DEFAULTS = { seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked"];
+const CFG_DEFAULTS = { blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
 async function setCfg(req, env) {
