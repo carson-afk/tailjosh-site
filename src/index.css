@@ -37,3 +37,5 @@ body { background: var(--color-ink); color: #f4f4f5; -webkit-font-smoothing: ant
 .grain::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 40px #151823 inset; }
 @media (prefers-reduced-motion: reduce) { *:not(.animate-marquee), *::before, *::after { animation: none !important; transition: none !important; } }
+
+@keyframes trialpulse { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
