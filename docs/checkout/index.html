@@ -34,7 +34,7 @@ var ids=C.planIds||{},planId=ids[key];
 var s=C.sale,saleOn=!!(s&&s.code&&Date.now()<Date.parse(s.ends));
 var full={daily:30,premiumMonthly:49.99,premiumAnnual:349}[key],per=annual?"/yr":"/mo";
 var money=function(n){return "$"+(n%1?n.toFixed(2):n)};
-var first=saleOn?Math.round(full*(100-s.percentOff))/100:full;
+var first=saleOn?Math.floor(full*(100-s.percentOff)+1e-6)/100:full;
 $("name").textContent=plan==="daily"?"Basic":annual?"Premium, yearly":"Premium";
 if(saleOn){$("sale").hidden=false;$("sale").textContent=s.name+": you're getting "+s.percentOff+"% off your first "+(annual?"year":"month")+"!";}
 $("price").innerHTML=saleOn
