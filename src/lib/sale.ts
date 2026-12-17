@@ -6,8 +6,8 @@ const endsAt = s ? new Date(s.ends).getTime() : 0
 export const saleOn = () => !!s && Date.now() < endsAt
 export const sale = s
 
-/** Sale price for the first payment, rounded to cents. */
-export const salePrice = (full: number) => Math.round(full * (100 - (s?.percentOff || 0))) / 100
+/** Sale price for the first payment, cut to the cent the way Whop charges it ($49.99 -> $24.99). */
+export const salePrice = (full: number) => Math.floor(full * (100 - (s?.percentOff || 0)) + 1e-6) / 100
 export const fmt = (n: number) => "$" + (n % 1 ? n.toFixed(2) : n.toString())
 
 export const withPromo = (url?: string) => {
