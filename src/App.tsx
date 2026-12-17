@@ -114,29 +114,29 @@ function Hero() {
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
         <div>
-          <div>
+          <BlurFade delay={0.05}>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80">
               <span className="grid h-6 w-6 place-items-center rounded-full bg-[#2f5cff]">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="white" strokeWidth="2.6"><path d="M4 5l16 4-16 4 16 4-16 4" /></svg>
               </span>
               Polymarket <b className="font-semibold text-white">{badge}</b>
             </span>
-          </div>
-          <div>
+          </BlurFade>
+          <BlurFade delay={0.15}>
             <h1 className="mt-4 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               The plays I bet,
               <br />
               <span className="text-gold-grad">a notification right to your phone every day.</span>
             </h1>
-          </div>
-          <div>
+          </BlurFade>
+          <BlurFade delay={0.25}>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-white/65 sm:mt-5 sm:text-lg">
               I'm ranked in the global top 0.1% on Polymarket. Every day at <b className="font-semibold text-white">{pickTime}</b> I send the
               plays I'm putting my own money on. No Discord, no fluff.
             </p>
-          </div>
+          </BlurFade>
 
-          <div>
+          <BlurFade delay={0.3}>
             <a
               href={trialHref}
               data-cta="hero_trial"
@@ -156,27 +156,35 @@ function Hero() {
                 Then Premium {prem}/mo. Or see Basic, {basic}/mo →
               </a>
             )}
-          </div>
+          </BlurFade>
 
-          <div>
+          <BlurFade delay={0.4}>
             <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
-              <MiniStat big="0.1%" label="Global rank" />
+              <MiniStat glow big="Top 0.1%" label="Global rank, Polymarket" />
               <MiniStat big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-white" />x</>} label="Member hit" />
               <MiniStat big="Daily" label={pickTime} />
             </div>
             <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
-          </div>
+          </BlurFade>
         </div>
 
-        <div className="flex justify-center">
+        <BlurFade delay={0.3} className="flex justify-center">
           <Phone />
-        </div>
+        </BlurFade>
       </div>
     </section>
   )
 }
 
-function MiniStat({ big, label }: { big: ReactNode; label: string }) {
+function MiniStat({ big, label, glow }: { big: ReactNode; label: string; glow?: boolean }) {
+  if (glow)
+    return (
+      <div className="relative rounded-2xl bg-gradient-to-br from-gold to-ember p-3 text-black shadow-[0_0_28px_rgba(255,170,60,0.55)]">
+        <span className="pointer-events-none absolute inset-0 animate-pulse rounded-2xl ring-2 ring-gold/70 ring-offset-2 ring-offset-ink" />
+        <div className="text-[22px] font-bold leading-tight tracking-tight sm:text-[28px]">{big}</div>
+        <div className="mt-0.5 text-xs font-semibold text-black/70">{label}</div>
+      </div>
+    )
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
       <div className="text-2xl font-semibold tracking-tight sm:text-[28px]">{big}</div>
