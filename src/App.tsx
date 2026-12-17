@@ -160,8 +160,12 @@ function Hero() {
             )}
           </BlurFade>
 
+          <div className="relative mx-auto mt-6 h-[250px] w-[240px] overflow-hidden lg:hidden">
+            <div className="origin-top scale-[.78]"><Phone /></div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink to-transparent" />
+          </div>
           <BlurFade delay={0.4}>
-            <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
+            <div className="mt-2 grid grid-cols-3 lg:mt-6 gap-2 sm:max-w-lg">
               <MiniStat glow big="Top 0.1%" label="Global rank, Polymarket" />
               <MiniStat tone="ember" big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-[#ff8a5c]" />x</>} label="Recent member hit" />
               <MiniStat tone="soft" big="Daily" label={pickTime} />
@@ -170,7 +174,7 @@ function Hero() {
           </BlurFade>
         </div>
 
-        <BlurFade delay={0.3} className="flex justify-center">
+        <BlurFade delay={0.3} className="hidden justify-center lg:flex">
           <Phone />
         </BlurFade>
       </div>
