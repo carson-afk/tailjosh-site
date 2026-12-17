@@ -721,15 +721,53 @@ async function saveToday(env, tier, post) {
   posts.push({ ...post, at: new Date().toISOString() });
   await env.CONTACTS.put(key, JSON.stringify({ day, posts: posts.slice(-10) }), { expirationTtl: 2 * 86400 });
 }
+// Catch-up source = what was posted in the tier's Whop chat today (Carson 12-16): plays are often typed
+// straight into Whop and emailed as SendX newsletters, so the /post log alone misses them.
+// Falls back to the /post log (KV today:<tier>) when the chat can't be read.
 async function todaysPosts(env, plan) {
   const day = etDay();
   const tiers = plan === "premium" ? ["daily", "premium"] : ["daily"];
+  const chat = [];
+  let chatOk = true;
+  for (const t of tiers) {
+    const r = await whopChatToday(env, t).catch((e) => { console.error("chat read", e); return null; });
+    if (r === null) { chatOk = false; break; }
+    chat.push(...r);
+  }
+  if (chatOk) return chat.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const all = [];
   for (const t of tiers) {
     const cur = (await env.CONTACTS.get(`today:${t}`, "json")) || {};
     if (cur.day === day) for (const p of cur.posts || []) all.push({ ...p, tier: t });
   }
   return all.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+// UTC instant of midnight (America/New_York) for the current ET day.
+function etMidnightISO(d = new Date()) {
+  const day = etDay(d);
+  const guess = new Date(`${day}T00:00:00Z`);
+  const etAsUtc = new Date(guess.toLocaleString("en-US", { timeZone: "America/New_York" }) + " UTC");
+  return new Date(guess.getTime() + (guess.getTime() - etAsUtc.getTime())).toISOString();
+}
+// Messages posted today (ET) in a tier's Whop chat by the team (Josh) or the posting webhook.
+// Returns [] when nothing was posted, null when the chat can't be read.
+async function whopChatToday(env, tier) {
+  const keys = [(String(env.WHOP_APP_API_KEY || "").match(/apik_[A-Za-z0-9_-]+/) || [])[0], env.WHOP_API_KEY].filter(Boolean);
+  if (!keys.length || !WHOP_CHAT[tier]) return null;
+  const q = new URLSearchParams({ channel_id: WHOP_CHAT[tier], created_after: etMidnightISO(), first: "50" });
+  let last = "";
+  for (const k of keys) {
+    const r = await fetch(`https://api.whop.com/api/v1/messages?${q}`, { headers: { Authorization: `Bearer ${k}`, "Api-Version-Date": "2026-11-20" } });
+    if (!r.ok) { last = `${r.status} ${(await r.text()).slice(0, 200)}`; continue; }
+    const j = await r.json();
+    const label = tier === "premium" ? "Premium plays" : "Basic plays";
+    return (j.data || [])
+      .filter((m) => !m.deleted_at && m.message_type !== "system" && (m.author_is_team_member || m.custom_author || !m.author))
+      .map((m) => ({ label, tier, at: m.created_at, chat: String(m.plain_content || m.content || "").replace(/\*\*|__/g, "").trim() }))
+      .filter((m) => m.chat);
+  }
+  console.error("Whop chat read failed", tier, last);
+  return null;
 }
 function catchupEmail(c, posts) {
   const p = 'style="margin:0 0 16px;line-height:24px;color:#222;font-size:16px"';
@@ -739,6 +777,7 @@ function catchupEmail(c, posts) {
   const blocks = posts.map((x) => {
     const when = new Date(x.at).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
     return `<p style="margin:0 0 6px;color:#777;font-size:13px">${esc(x.label)} · sent ${esc(when)} ET</p>
+${x.chat ? `<p style="margin:0 0 18px;font-size:16px;line-height:25px;color:#111">${nl(x.chat)}</p>` : ""}
 ${x.play ? `<p style="margin:0 0 10px;font-size:17px;line-height:26px;font-weight:700;color:#111">${nl(x.play)}</p>` : ""}
 ${x.play && x.note ? `<p ${p}><b>Why:</b> ${nl(x.note)}</p>` : ""}
 ${x.lean ? `<p style="margin:0 0 14px;line-height:22px;color:#222;font-size:15px"><b>My notes (a lean, not a play):</b> ${nl(x.lean)}</p>` : ""}`;
@@ -864,6 +903,7 @@ async function catchupTest(req, env) {
   const plan = b.plan === "premium" ? "premium" : "daily";
   const c = { first_name: b.first_name || "Test", email: String(b.email || "carsonpeters77@gmail.com").toLowerCase(), plan };
   let posts = await todaysPosts(env, plan);
+  if (b.list) return json({ ok: true, since: etMidnightISO(), posts, daily: await whopChatToday(env, "daily"), premium: await whopChatToday(env, "premium") });
   if (!posts.length || b.sample) posts = [{ label: "Basic play", tier: "daily", at: new Date().toISOString(),
     play: "🥊 Oliveira vs Lopes OVER 2.5 rounds (+108)", note: "Sample play for the preview." }];
   if (b.preview) return new Response(catchupEmail(c, posts).html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
