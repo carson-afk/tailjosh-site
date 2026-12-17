@@ -163,7 +163,7 @@ function Hero() {
           <BlurFade delay={0.4}>
             <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
               <MiniStat glow big="Top 0.1%" label="Global rank, Polymarket" />
-              <MiniStat tone="ember" big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-[#ff8a5c]" />x</>} label="Member hit" />
+              <MiniStat tone="ember" big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-[#ff8a5c]" />x</>} label="Recent member hit" />
               <MiniStat tone="soft" big="Daily" label={pickTime} />
             </div>
             <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
