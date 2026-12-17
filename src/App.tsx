@@ -458,7 +458,9 @@ function Testimonials() {
                 {q.detail && <div className="mb-3 inline-block self-start rounded-full bg-ember/15 px-3 py-1 text-sm font-semibold text-[#9a3d0a]">{q.detail}</div>}
                 <blockquote className="relative text-[17px] leading-relaxed text-[#2a2013]">{q.text}</blockquote>
                 <figcaption className="mt-auto flex items-center gap-3 pt-5">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-gold to-ember text-lg font-bold text-black">{q.name[0]}</span>
+                  {q.photo
+                    ? <img src={q.photo} alt={q.name} width={48} height={48} loading="lazy" className="h-12 w-12 rounded-full object-cover ring-2 ring-gold" />
+                    : <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-gold to-ember text-lg font-bold text-black">{q.name[0]}</span>}
                   <span className="leading-tight">
                     <span className="block font-semibold text-[#1b1409]">{q.name}</span>
                     <span className="block text-xs font-medium text-[#7a5a2a]">Paid member</span>
