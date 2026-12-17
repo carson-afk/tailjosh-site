@@ -21,7 +21,7 @@ export const hits: Hit[] = [
 // Highest payout multiple among the slips shown, rounded down (never up).
 export const bestMultiple = Math.floor(Math.max(...hits.map((h) => h.payout / h.stake)) * 10) / 10
 
-export type Quote = { name: string; text: string; detail?: string; note?: string }
+export type Quote = { name: string; text: string; detail?: string; note?: string; photo?: string }
 
 // Real customers who paid for Josh's picks before launch, in their own words, used with permission.
 export const quotes: Quote[] = [
