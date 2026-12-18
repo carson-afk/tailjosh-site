@@ -60,6 +60,7 @@ export default {
       if (url.pathname === "/stats-backfill" && req.method === "POST") return withCors(await statsBackfill(req, env), cors);
       if (url.pathname === "/readout-test" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); await dailyReadout(env); return json({ ok: true }); }
       if (url.pathname === "/whop-user-test" && req.method === "POST") return await whopUserTest(req, env);
+      if (url.pathname === "/trial-cut-test" && req.method === "POST") return await trialCutTest(req, env);
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -206,6 +207,7 @@ async function whop(req, env, ctx) {
   let email = (m.user && m.user.email) || m.email || "";
   let phone = m.phone_number || "";
   let name = "";
+  let whopUserId = (m.user && m.user.id) || m.user_id || "";
   if (m.member_id && env.WHOP_API_KEY) {
     const r = await fetch(`https://api.whop.com/api/v1/members/${m.member_id}`, {
       headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` },
@@ -215,6 +217,7 @@ async function whop(req, env, ctx) {
       email = email || mem.email || "";
       phone = phone || mem.phone_number || "";
       name = mem.display_name || (mem.user && mem.user.name) || "";
+      whopUserId = whopUserId || (mem.user && mem.user.id) || "";
     } else console.error("Whop member lookup failed", r.status, await r.text());
   }
   email = String(email).trim().toLowerCase();
@@ -235,6 +238,13 @@ async function whop(req, env, ctx) {
     const c = { ...prev, email, plan, first_name: prev.first_name || (name || "").split(" ")[0] || "",
       period_end: m.current_period_end || m.renewal_period_end || prev.period_end || "",
       cancel_scheduled_at: new Date().toISOString(), updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() };
+    // Trial cancel rule (Carson 12-18): cancelling during the free trial ends access right away, not at trial end.
+    // Paid members who cancel keep what they paid for. Turn off with cfg trial_cancel_cut = "off".
+    const inTrial = m.status === "trialing" || (!m.status && prev.status === "trial");
+    if (inTrial && m.id && (await cfg(env, "trial_cancel_cut")) !== "off") {
+      c.trial_cut = await endTrialNow(env, m.id, whopUserId).catch((e) => `error ${e.message}`);
+      console.log("trial cut", email, c.trial_cut);
+    }
     await putContact(env, c);
     const al = alertOwner(env, { ...c, status: prev.status || status }, "cancel_scheduled").catch((e) => console.error("alert", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(al); else await al;
@@ -513,7 +523,12 @@ function alertContent(c, kind) {
       next: ["The card-failed emails are going out (3 emails with the update-card link).", "Whop retries the card automatically."] },
     cancel_scheduled: { emoji: "❌", subject: `Cancelled: ${who} (${plan}${c.status === "trial" ? " trial" : ""})`,
       head: `${who} cancelled ${plan}${c.status === "trial" ? " during the free trial" : ""}.`,
-      next: [c.period_end ? `They keep access until ${day(c.period_end)}, then it ends. Nothing more is charged.` : "They keep access until the end of what they have, then it ends. Nothing more is charged.",
+      next: c.trial_cut && /^ended/.test(c.trial_cut) ? ["Their access was ended right away (trial cancel rule). Nothing is charged.",
+        /dm sent/.test(c.trial_cut) ? "They got a Whop DM explaining that cancelling during the trial ends access." : "The Whop DM explaining the rule did not go through, so they only got Whop's cancel email.",
+        "The win-back emails start now. You won't get a second alert."]
+      : c.trial_cut ? [`Tried to end their access right away but Whop said: ${c.trial_cut}. They keep access until the trial ends unless you end it in Whop.`,
+        "The win-back emails start when their access ends. You won't get a second alert then."]
+      : [c.period_end ? `They keep access until ${day(c.period_end)}, then it ends. Nothing more is charged.` : "They keep access until the end of what they have, then it ends. Nothing more is charged.",
         "The win-back emails start when their access ends. You won't get a second alert then."] },
     canceled: { emoji: "❌", subject: `Cancelled: ${who} (${plan})`,
       head: `${who} cancelled ${plan}.`,
@@ -588,7 +603,7 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm"];
 const CFG_DEFAULTS = { blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -619,6 +634,43 @@ async function whopPostAsUser(env, tier, content, dry) {
     method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ channel_id: WHOP_CHAT[tier], content }) });
   return r.ok ? "posted" : `message ${r.status}: ${(await r.text()).slice(0, 300)}`;
+}
+
+// End a trial membership now (Whop: cancel without cancel_at_period_end = access ends immediately), then DM them why.
+// Returns "ended, dm sent" / "ended, dm <error>" / an error string.
+const TRIAL_CUT_DM = "Hey, quick heads up. The 3-day free trial is for people who are actually trying Tail Josh, so if you cancel during the trial, your access ends right away. Since you cancelled, your access has been closed. You won't be charged anything. If you want to give it a real shot later, you're welcome back anytime. 21+. Bet only what you can afford to lose.";
+async function endTrialNow(env, membershipId, userId) {
+  if (!env.WHOP_API_KEY) return "no Whop key";
+  const r = await fetch(`https://api.whop.com/api/v1/memberships/${membershipId}/cancel`, {
+    method: "POST", headers: { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `trialcut-${membershipId}` },
+    body: JSON.stringify({ reason: "Cancelled during free trial (access ends right away)" }) });
+  if (!r.ok) return `cancel ${r.status}: ${(await r.text()).slice(0, 200)}`;
+  const dm = userId ? await whopDm(env, userId, (await cfg(env, "trial_cut_dm")) || TRIAL_CUT_DM).catch((e) => `error ${e.message}`) : "no user id";
+  return dm === "sent" ? "ended, dm sent" : `ended, dm ${dm}`;
+}
+// DM a customer from the business (the Customers > support chat in Whop), as Josh when cfg whop_user is set.
+async function whopDm(env, userId, content) {
+  const H = (k) => ({ Authorization: `Bearer ${k}`, "Content-Type": "application/json" });
+  let k = env.WHOP_API_KEY;
+  const uid = await cfg(env, "whop_user");
+  if (uid) {
+    const t = await fetch("https://api.whop.com/api/v1/access_tokens", { method: "POST", headers: H(env.WHOP_API_KEY),
+      body: JSON.stringify({ user_id: uid, scoped_actions: ["support_chat:create", "support_chat:message:create"] }) });
+    if (t.ok) k = (await t.json()).token || k; else console.error("dm token", t.status, (await t.text()).slice(0, 200));
+  }
+  const ch = await fetch("https://api.whop.com/api/v1/channels", { method: "POST", headers: H(k),
+    body: JSON.stringify({ kind: "support", account_id: WHOP_BIZ, customer_user_id: userId }) });
+  if (!ch.ok) return `channel ${ch.status}: ${(await ch.text()).slice(0, 200)}`;
+  const { id } = await ch.json();
+  const r = await fetch("https://api.whop.com/api/v1/messages", { method: "POST", headers: H(k), body: JSON.stringify({ channel_id: id, content }) });
+  return r.ok ? "sent" : `message ${r.status}: ${(await r.text()).slice(0, 200)}`;
+}
+// Admin: POST /trial-cut-test {key, user_id, content?} sends a DM only (never cancels anything).
+async function trialCutTest(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+  if (!/^user_/.test(b.user_id || "")) return json({ error: "user_id needed" }, 400);
+  return json({ dm: await whopDm(env, b.user_id, clip(b.content, 1500) || "test").catch((e) => `error ${e.message}`) });
 }
 
 // Admin check: POST /whop-user-test {key, tier, dry?, content?}

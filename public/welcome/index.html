@@ -18,6 +18,7 @@ h1{font-size:34px;line-height:1.1;margin:14px 0 6px;letter-spacing:-.02em}.sub{c
 <div class="step"><div class="n">2</div><div><b>Sign in with the same email you used here</b><p id="s2">Your access is already on that email. Nothing else to buy.</p></div></div>
 <div class="step"><div class="n">3</div><div><b>Turn on notifications</b><p id="s3"></p></div></div>
 <div id="extra"></div>
+<p class="small" id="trialnote" style="color:#b9b9c2">Heads up: your 3 free days are for trying it out. If you cancel during the trial, your access ends right away (you're never charged).</p>
 <p class="small">Every play also goes to your email. Questions? <a href="mailto:support@tailjosh.com">support@tailjosh.com</a><br>21+ only. Picks are opinions, not guarantees. Gambling problem? Call 1-800-GAMBLER.</p>
 </main>
 <script>
@@ -35,6 +36,7 @@ $("s3").innerHTML=bell("Free play of the week");
 else{$("badge").textContent="Basic";$("title").textContent="Welcome to Basic. 3 quick steps.";
 $("sub").textContent="A minimum of 1 play a day, often more, the same ones I'm betting. Bonus plays on big slates. Your 3 free days start now.";
 $("s3").innerHTML=bell("Basic plays")+" Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";}
+if(p==="free")$("trialnote").remove();
 document.title=$("title").textContent+" | Tail Josh";})();
 </script>
 <script src="/config.js"></script>
