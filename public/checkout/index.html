@@ -21,7 +21,7 @@
 <div class="proof"><img src="/assets/faces/deon.webp?v=2" alt="Deon" width="38" height="38" decoding="async"><p><span class="rk">🏆 Global Top 0.1% on Polymarket</span>“I made back the cost of my entire annual subscription on my very first day betting with Josh.” <i>Deon, member</i></p></div>
 <span id="name" hidden></span>
 <div id="co"><div class="load">Loading secure checkout…</div><div id="co-frame"></div></div>
-<ul class="trust"><li>3 days free. Cancel before it ends and you pay nothing.</li><li>Cancel anytime in a couple taps, no hassle.</li><li>Right after this, you'll get your plays set up on your phone.</li></ul>
+<ul class="trust"><li id="what"></li><li>3 days free. Cancel before it ends and you pay nothing.</li><li>Cancel anytime in a couple taps, no hassle.</li><li>Right after this, you'll get your plays set up on your phone.</li></ul>
 <p class="small">Payments are processed securely by Whop, our payment partner. By starting a trial you agree to the <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a>. 21+ only. Picks are opinions, not guarantees. If you or someone you know has a gambling problem, call 1-800-GAMBLER. Questions? <a href="mailto:support@tailjosh.com">support@tailjosh.com</a></p>
 </main>
 <script src="/config.js"></script>
@@ -39,6 +39,7 @@ var full={daily:30,premiumMonthly:49.99,premiumAnnual:349}[key],per=annual?"/yr"
 var money=function(n){return "$"+(n%1?n.toFixed(2):n)};
 var first=saleOn?Math.floor(full*(100-s.percentOff)+1e-6)/100:full;
 $("name").textContent=plan==="daily"?"Basic":annual?"Premium, yearly":"Premium";
+$("what").innerHTML=plan==="daily"?"<b>Basic:</b> a minimum of 1 play a day, often more.":"<b>Premium:</b> a minimum of 2 plays a day, plus Josh's notes and extra plays on NFL Sundays and fight nights.";
 $("saleTxt").innerHTML=saleOn
  ?"🎄 "+s.percentOff+"% off your first "+(annual?"year":"month")+": <s>"+money(full)+"</s> "+money(first)
  :"3 days free, then "+money(full)+per;

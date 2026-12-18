@@ -150,12 +150,12 @@ function Hero() {
             <p className="mt-2 text-center text-[13px] text-white/55 sm:text-left">$0 today.</p>
             {on && (
               <a href="#plans" data-cta="hero_sale" className="mt-3 block text-center text-sm text-white/60 sm:text-left">
-                Then Premium <b className="text-white">{prem}</b> your first month (<b className="text-gold">{sale!.percentOff}% off</b> through Dec 31). Or see Basic, {basic} first month →
+                Then Premium <b className="text-white">{prem}</b> your first month (<b className="text-gold">{sale!.percentOff}% off</b> through Dec 31). Or see Basic (1+ plays a day), {basic} first month →
               </a>
             )}
             {!on && (
               <a href="#plans" data-cta="hero_sale" className="mt-3 block text-center text-sm text-white/60 sm:text-left">
-                Then Premium {prem}/mo. Or see Basic, {basic}/mo →
+                Then Premium {prem}/mo. Or see Basic (1+ plays a day), {basic}/mo →
               </a>
             )}
           </BlurFade>
@@ -370,7 +370,7 @@ function Plans() {
               price={on ? fmt(salePrice(30)) : "$30"}
               was={on ? "$30" : undefined}
               per={on ? "first month" : "/month"}
-              items={["Minimum 1 play per day, plus bonus plays on big slates", "A notification right to your phone + email", "The why behind every play", "Weekly free play included", "Cancel anytime"]}
+              items={["Minimum 1 play a day, often more (bonus plays on big slates)", "A notification right to your phone + email", "The why behind every play", "Weekly free play included", "Cancel anytime"]}
               cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">Start 3-day free trial</a>}
               fine={on ? `3-day free trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
@@ -582,7 +582,7 @@ const CONSENT =
 /* ---------------- faq ---------------- */
 function Faq() {
   const qa = [
-    ["What do I actually get?", "A notification right to your phone every day, plus an email with the play: the game, the bet, the line, and why I like it. Basic gets a minimum of 1 play a day, plus bonus plays on big slates. Premium gets everything in Basic plus a minimum of 2 plays a day, Josh's notes, extra plays on NFL Sundays and fight nights, and a direct line to me."],
+    ["What do I actually get?", "A notification right to your phone every day, plus an email with the play: the game, the bet, the line, and why I like it. Basic gets a minimum of 1 play a day, often more, with bonus plays on big slates. Premium gets everything in Basic plus a minimum of 2 plays a day, Josh's notes, extra plays on NFL Sundays and fight nights, and a direct line to me."],
     ["How does the free trial work?", "You get full access for 3 days. If you don't cancel before it ends, your plan renews automatically at the price shown. Cancel anytime."],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
