@@ -61,6 +61,7 @@ export default {
       if (url.pathname === "/readout-test" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); await dailyReadout(env); return json({ ok: true }); }
       if (url.pathname === "/whop-user-test" && req.method === "POST") return await whopUserTest(req, env);
       if (url.pathname === "/trial-cut-test" && req.method === "POST") return await trialCutTest(req, env);
+      if (url.pathname === "/retry-check" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); return json(await retryPastDue(env, true)); }
       if (url.pathname === "/health") return json({ ok: true });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -71,6 +72,7 @@ export default {
   // Cron trigger (Cloudflare > Worker > Settings > Triggers): daily "what's working" email to Josh.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(dailyReadout(env).catch((e) => console.error("readout", e)));
+    ctx.waitUntil(retryPastDue(env).catch((e) => console.error("retry", e)));
   },
 };
 
@@ -604,7 +606,7 @@ async function alertTest(req, env) {
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
 const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm"];
-const CFG_DEFAULTS = { blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
+const CFG_DEFAULTS = { retry_payments: "pay_6K5Kruq2ghbWOI,pay_GKJOjhPuAWRnUZ", retry_start: "2026-12-20", blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
 async function setCfg(req, env) {
@@ -665,6 +667,39 @@ async function whopDm(env, userId, content) {
   const r = await fetch("https://api.whop.com/api/v1/messages", { method: "POST", headers: H(k), body: JSON.stringify({ channel_id: id, content }) });
   return r.ok ? "sent" : `message ${r.status}: ${(await r.text()).slice(0, 200)}`;
 }
+// Daily card retry (Carson 12-19): Whop only retries a failed renewal every few days, so the 7 AM PT cron
+// charges each listed past-due payment again, every day, until it's paid. Same bill each time (never a new charge).
+// cfg retry_payments = "pay_x,pay_y" (list to retry), retry_start = first day (YYYY-MM-DD, UTC), payment_retry=off stops it.
+// Paid / voided ones drop off the list on their own. Each attempt pushes a Tail Josh Alert with the result.
+// Admin POST /retry-check {key} = dry run: shows each payment's status, retries nothing.
+async function retryPastDue(env, dry) {
+  if (!dry && (await cfg(env, "payment_retry")) === "off") return { off: true };
+  if (!dry && new Date().toISOString().slice(0, 10) < (await cfg(env, "retry_start"))) return { not_yet: true };
+  if (!env.WHOP_API_KEY) return { error: "no Whop key" };
+  const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" };
+  const ids = (await cfg(env, "retry_payments")).split(/[\s,]+/).filter((x) => /^pay_\w+$/.test(x));
+  const keep = [], out = [];
+  for (const id of ids) {
+    const g = await fetch(`https://api.whop.com/api/v1/payments/${id}`, { headers: H });
+    if (!g.ok) { keep.push(id); out.push(`${id}: lookup ${g.status}`); continue; }
+    const p = await g.json();
+    const who = (p.user && (p.user.name || p.user.username)) || (p.member && p.member.email) || id;
+    const tv = p.total && typeof p.total === "object" ? p.total.amount : p.total;
+    const amt = tv != null && !isNaN(Number(tv)) ? `$${Number(tv).toFixed(2)}` : "";
+    if (p.status === "paid" || p.status === "void" || /succeeded|refunded|canceled/.test(p.substatus || "")) { out.push(`${who}: ${p.substatus || p.status}, dropped`); continue; }
+    keep.push(id);
+    if (dry) { out.push(`${who} ${amt}: ${p.status}/${p.substatus}`); continue; }
+    const r = await fetch(`https://api.whop.com/api/v1/payments/${id}/retry`, { method: "POST", headers: { ...H, "Idempotency-Key": `retry-${id}-${new Date().toISOString().slice(0, 10)}` } });
+    const body = (await r.text()).slice(0, 300);
+    let st = ""; try { const j = JSON.parse(body); st = j.substatus || j.status || ""; } catch { /* not json */ }
+    const line = r.ok ? `${who} ${amt}: retried${st ? ` (${st})` : ""}` : `${who} ${amt}: Whop refused retry ${r.status} ${body.slice(0, 120)}`;
+    out.push(line);
+    await whopOwnerPush(env, { title: `Card retry: ${who}`, content: line }).catch(() => {});
+  }
+  if (!dry && keep.length !== ids.length) await env.CONTACTS.put("cfg:retry_payments", keep.join(","));
+  return { ok: true, dry: !!dry, results: out };
+}
+
 // Admin: POST /trial-cut-test {key, user_id, content?} sends a DM only (never cancels anything).
 async function trialCutTest(req, env) {
   const b = await req.json().catch(() => ({}));
