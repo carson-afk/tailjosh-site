@@ -110,10 +110,10 @@ function Hero() {
   const prem = on ? fmt(salePrice(49.99)) : "$49.99"
   const trialHref = withPromo(C.checkout?.premiumMonthly) || "#plans"
   return (
-    <section data-sec="hero" className="grain relative px-5 pb-12 pt-6 sm:pb-14 sm:pt-16">
+    <section data-sec="hero" className="grain relative px-5 pb-12 pt-4 sm:pb-14 sm:pt-16">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
-        <div>
+        <div className="min-w-0">
           <BlurFade delay={0.05}>
             <span className="relative inline-flex items-center gap-2 rounded-full border border-[#2f5cff]/40 bg-white/[.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80 shadow-[0_0_12px_rgba(47,92,255,0.25)]">
               <span className="pointer-events-none absolute -inset-[3px] rounded-full ring-1 ring-[#5b7fff]/40" />
@@ -124,14 +124,17 @@ function Hero() {
             </span>
           </BlurFade>
           <BlurFade delay={0.15}>
-            <h1 className="mt-4 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
+            <h1 className="mt-3 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               Stop guessing.
               <br />
               <span className="text-gold-grad">Tail my plays, sent right to your phone.</span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.25}>
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-white/65 sm:mt-5 sm:text-lg">
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-white/65 sm:hidden">
+              The plays I put my own money on, on your phone every day at <b className="font-semibold text-white">{pickTime}</b>.
+            </p>
+            <p className="mt-3 hidden max-w-xl text-base leading-relaxed text-white/65 sm:mt-5 sm:block sm:text-lg">
               I'm ranked in the global top 0.1% on Polymarket. Every day at <b className="font-semibold text-white">{pickTime}</b> I send the
               plays I'm putting my own money on. No Discord, no fluff.
             </p>
@@ -142,14 +145,20 @@ function Hero() {
               href={trialHref}
               data-cta="hero_trial"
               onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "hero" }) }}
-              className="relative isolate mt-5 flex h-14 w-full items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black active:scale-[.98] sm:mt-7 sm:w-auto sm:px-10"
+              className="relative isolate flex h-14 w-full items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black active:scale-[.98] mt-4 sm:mt-7 sm:w-auto sm:px-10"
             >
               <TrialGlow />
               Start your 3-day free trial
             </a>
-            <p className="mt-2 text-center text-[13px] text-white/55 sm:text-left">$0 today.</p>
+            <p className="mt-2 hidden text-center text-[13px] text-white/55 sm:block sm:text-left">$0 today.</p>
+            <p className="mt-2 text-center text-[13px] font-semibold text-white/80 sm:hidden">$0 today.</p>
             {on && (
-              <a href="#plans" data-cta="hero_sale" className="mt-3 block text-center text-sm text-white/60 sm:text-left">
+              <a href="#plans" data-cta="hero_sale" className="mt-1 block text-center text-[13px] text-white/55 sm:hidden">
+                Then <b className="text-white">{prem}</b> your first month (<b className="text-gold">{sale!.percentOff}% off</b>). Basic from {basic} →
+              </a>
+            )}
+            {on && (
+              <a href="#plans" data-cta="hero_sale" className="mt-3 hidden text-center text-sm text-white/60 sm:block sm:text-left">
                 Then Premium <b className="text-white">{prem}</b> your first month (<b className="text-gold">{sale!.percentOff}% off</b> through Dec 31). Or see Basic (1+ plays a day), {basic} first month →
               </a>
             )}
@@ -160,7 +169,8 @@ function Hero() {
             )}
           </BlurFade>
 
-          <div className="relative mx-auto mt-6 h-[250px] w-[240px] overflow-hidden lg:hidden">
+          <HeroWins />
+          <div className="relative mx-auto mt-6 hidden h-[250px] w-[240px] overflow-hidden sm:block lg:hidden">
             <div className="origin-top scale-[.78]"><Phone /></div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink to-transparent" />
           </div>
@@ -179,6 +189,34 @@ function Hero() {
         </BlurFade>
       </div>
     </section>
+  )
+}
+
+// Phones only: three real slips right under the headline, so proof shows before any scrolling.
+function HeroWins() {
+  const pick = ["/assets/receipts/vikings-patriots.webp", "/assets/receipts/eagles-commanders.webp", "/assets/receipts/nba-3leg.webp"]
+  const list = pick.map((i) => hits.find((h) => h.img === i)!).filter(Boolean)
+  return (
+    <div className="mt-3 sm:hidden">
+      <div className="mb-1.5 flex items-center justify-between text-[12px]">
+        <span className="font-semibold text-white/80">Some recent wins</span>
+        <span className="text-white/40">Real slips · swipe →</span>
+      </div>
+      <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+        {list.map((h) => (
+          <div key={h.img} className="w-[150px] flex-none snap-start overflow-hidden rounded-xl border border-white/10 bg-panel2">
+            <div className="relative h-[104px] overflow-hidden bg-black/40">
+              <img src={h.img} alt={`${h.matchup} slip`} className="w-full object-cover object-top" />
+              <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-gold">WON</span>
+            </div>
+            <div className="px-2 py-1.5">
+              <div className="truncate text-[11px] text-white/50">{h.matchup} · {h.when.split(" ")[0]}</div>
+              <div className="text-[13px] font-semibold"><span className="text-white/50">{money(Math.round(h.stake))} →</span> <span className="text-gold-grad">{money(Math.round(h.payout))}</span></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
