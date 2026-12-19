@@ -170,10 +170,6 @@ function Hero() {
           </BlurFade>
 
           <HeroWins />
-          <div className="relative mx-auto mt-6 hidden h-[250px] w-[240px] overflow-hidden sm:block lg:hidden">
-            <div className="origin-top scale-[.78]"><Phone /></div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink to-transparent" />
-          </div>
           <BlurFade delay={0.4}>
             <div className="mt-2 grid grid-cols-3 lg:mt-6 gap-2 sm:max-w-lg">
               <MiniStat glow big="Top 0.1%" label="Global rank, Polymarket" />
@@ -185,10 +181,37 @@ function Hero() {
         </div>
 
         <BlurFade delay={0.3} className="hidden justify-center lg:flex">
-          <Phone />
+          <DeskWins />
         </BlurFade>
       </div>
     </section>
+  )
+}
+
+// Desktop: the same three real slips, fanned out where the example phone used to be.
+function DeskWins() {
+  const pick = ["/assets/receipts/eagles-commanders.webp", "/assets/receipts/vikings-patriots.webp", "/assets/receipts/nba-3leg.webp"]
+  const list = pick.map((i) => hits.find((h) => h.img === i)!).filter(Boolean)
+  const pos = ["-translate-x-[125px] translate-y-10 -rotate-6", "z-10 -translate-y-2", "translate-x-[125px] translate-y-10 rotate-6"]
+  return (
+    <div className="relative w-full">
+      <div className="absolute -inset-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,140,50,.22),transparent)] blur-2xl" />
+      <div className="relative mb-4 text-center text-sm"><span className="font-semibold text-white/85">Some recent wins</span> <span className="text-white/40">· real slips</span></div>
+      <div className="relative flex h-[420px] justify-center">
+        {list.map((h, i) => (
+          <div key={h.img} className={`absolute top-0 w-[220px] overflow-hidden rounded-2xl border border-white/15 bg-panel2 shadow-2xl shadow-black ${pos[i]}`}>
+            <div className="relative h-[210px] overflow-hidden bg-black/40">
+              <img src={h.img} alt={`${h.matchup} slip`} className="w-full object-cover object-top" />
+              <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-0.5 text-xs font-bold text-gold">WON</span>
+            </div>
+            <div className="px-3 py-2.5">
+              <div className="truncate text-xs text-white/50">{h.matchup} · {h.when.split(" ")[0]}</div>
+              <div className="text-lg font-semibold"><span className="text-white/50">{money(Math.round(h.stake))} →</span> <span className="text-gold-grad">{money(Math.round(h.payout))}</span></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -197,7 +220,7 @@ function HeroWins() {
   const pick = ["/assets/receipts/vikings-patriots.webp", "/assets/receipts/eagles-commanders.webp", "/assets/receipts/nba-3leg.webp"]
   const list = pick.map((i) => hits.find((h) => h.img === i)!).filter(Boolean)
   return (
-    <div className="mt-3 sm:hidden">
+    <div className="mt-3 lg:hidden">
       <div className="mb-1.5 flex items-center justify-between text-[12px]">
         <span className="font-semibold text-white/80">Some recent wins</span>
         <span className="text-white/40">Real slips · swipe →</span>
