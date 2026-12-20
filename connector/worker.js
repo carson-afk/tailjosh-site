@@ -692,7 +692,10 @@ async function retryPastDue(env, dry) {
     const amt = tv != null && !isNaN(Number(tv)) ? `$${Number(tv).toFixed(2)}` : "";
     if (p.status === "paid" || p.status === "void" || /succeeded|refunded|canceled/.test(p.substatus || "")) { out.push(`${who}: ${p.substatus || p.status}, dropped`); continue; }
     keep.push(id);
-    if (dry) { out.push(`${who} ${amt}: ${p.status}/${p.substatus}`); continue; }
+    if (dry) { out.push(`${who} ${amt}: ${p.status}/${p.substatus}${p.retryable === false ? " (no manual retry left)" : ""}`); continue; }
+    // Whop allows ONE manual retry per failed payment (then only its own automatic retries run).
+    // Skip ones with none left instead of pushing a "refused" alert every morning.
+    if (p.retryable === false) { out.push(`${who} ${amt}: no manual retry left, Whop retries it automatically`); continue; }
     const r = await fetch(`https://api.whop.com/api/v1/payments/${id}/retry`, { method: "POST", headers: { ...H, "Idempotency-Key": `retry-${id}-${new Date().toISOString().slice(0, 10)}` } });
     const body = (await r.text()).slice(0, 300);
     let st = ""; try { const j = JSON.parse(body); st = j.substatus || j.status || ""; } catch { /* not json */ }
