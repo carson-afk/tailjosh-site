@@ -677,7 +677,11 @@ async function retryPastDue(env, dry) {
   if (!dry && new Date().toISOString().slice(0, 10) < (await cfg(env, "retry_start"))) return { not_yet: true };
   if (!env.WHOP_API_KEY) return { error: "no Whop key" };
   const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" };
-  const ids = (await cfg(env, "retry_payments")).split(/[\s,]+/).filter((x) => /^pay_\w+$/.test(x));
+  let ids = (await cfg(env, "retry_payments")).split(/[\s,]+/).filter((x) => /^pay_\w+$/.test(x));
+  // Carson 12-19: EVERY failed renewal gets retried daily, forever, until they pay or cancel in the app.
+  // So also pick up any past-due renewal Whop lists (new failures join on their own).
+  const found = await findPastDue(env, H).catch((e) => { console.error("find past due", e); return []; });
+  ids = [...new Set([...ids, ...found])];
   const keep = [], out = [];
   for (const id of ids) {
     const g = await fetch(`https://api.whop.com/api/v1/payments/${id}`, { headers: H });
@@ -697,7 +701,21 @@ async function retryPastDue(env, dry) {
     await whopOwnerPush(env, { title: `Card retry: ${who}`, content: line }).catch(() => {});
   }
   if (!dry && keep.length !== ids.length) await env.CONTACTS.put("cfg:retry_payments", keep.join(","));
-  return { ok: true, dry: !!dry, results: out };
+  return { ok: true, dry: !!dry, found: found.length, results: out };
+}
+
+// Past-due renewals straight from Whop (tries the newer and older list filters; unknown ones are ignored).
+async function findPastDue(env, H) {
+  const out = new Set();
+  for (const q of [`account_id=${WHOP_BIZ}&substatuses=past_due`, `company_id=${WHOP_BIZ}&substatuses=past_due`, `company_id=${WHOP_BIZ}`]) {
+    const r = await fetch(`https://api.whop.com/api/v1/payments?${q}&first=100&per=100`, { headers: H });
+    if (!r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    const rows = j.data || j.payments || [];
+    for (const p of rows) if (p && /^pay_/.test(p.id || "") && p.substatus === "past_due") out.add(p.id);
+    if (rows.length) break;
+  }
+  return [...out];
 }
 
 // Admin: POST /trial-cut-test {key, user_id, content?} sends a DM only (never cancels anything).
