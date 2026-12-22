@@ -7,7 +7,7 @@ A='/mnt/project-files/tailjosh-instagram/results/wins-carousel-2026-12-17/'
 B='/mnt/project-files/tailjosh-instagram/results/wins-carousel-2026-12-20/'
 # banner, avatar
 b=Image.open('/mnt/project-files/whop-banner/option-B-wordmark-front.png').convert('RGB').resize((1920,640),Image.LANCZOS)
-c=Image.new('RGB',(W,H),(7,8,11));c.paste(b,(0,130));c.save('out/banner.png')
+c=Image.new('RGB',(W,H),(7,8,11));e=b.crop((0,0,2,640)).resize((90,640));c.paste(e,(0,130));c.paste(b,(90,130));c.save('out/banner.png')
 a=Image.open('/mnt/project-files/brand/avatar/tailjosh-avatar-FINAL-1080.png').convert('RGB').resize((901,901),Image.LANCZOS)
 c=Image.new('RGB',(W,H),(255,255,255));c.paste(a,((W-901)//2,0));c.save('out/avatar.png')
 base=Image.new('RGB',(W,H),(6,9,9))
@@ -48,7 +48,7 @@ card('norway','WORLD CUP · BRAZIL vs NORWAY','Norway to qualify','+200','$348 p
 card('athletics','MLB · A\'s vs ANGELS','Athletics -2','+134','$300 paid $701',R+'rb-athletics.png',blur=(14,136,200,158))
 def sl(p,n,y1,y2):return dict(img=p+n,box=(52,y1,1028,y2),tag=T)
 card('bucs3','NFL · SUN, DEC 13','Bucs/Ravens OVER 40.5|London 5+ rec|Panthers -4.5','+505','All 3 legs hit',**sl(A,'s02.jpg',630,1045))
-card('love','NFL · SUN, DEC 13','Jordan Love UNDER 0.5 INT','+122','3 TD, 0 INT',**sl(A,'s04.jpg',546,922))
+card('love','NFL · SUN, DEC 13','Jordan Love UNDER 0.5 INT','+122','3 TD, 0 INT',**sl(A,'s04.jpg',566,922))
 card('tkachuk','NHL · TUE, DEC 15','Brady Tkachuk to score','+186','Goal in the 3rd',**sl(A,'s08.jpg',552,930))
 card('ad','NBA · WED, DEC 16','Anthony Davis 10+ rebounds','-150','Finished with 19',**sl(A,'s10.jpg',563,908))
 card('luka','NBA · WED, DEC 16','Luka 30+ pts + LaMelo 6+ ast','+130','Both hit by halftime',**sl(A,'s11.jpg',575,895))
