@@ -109,6 +109,8 @@ function Hero() {
   const basic = on ? fmt(salePrice(30)) : "$30"
   const prem = on ? fmt(salePrice(49.99)) : "$49.99"
   const trialHref = withPromo(C.checkout?.premiumMonthly) || "#plans"
+  // Visitors from the chat/slip ads (P3, JP2, JP4, JK1...) get a line that ties the page to the ad they tapped.
+  const fromParlayAd = /^(P|JP|JK|J)\d+\b/i.test((attribution().utm_content || "").replace(/\+/g, " ").trim())
   return (
     <section data-sec="hero" className="grain relative px-5 pb-12 pt-4 sm:pb-14 sm:pt-16">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,170,60,.18),transparent)]" />
@@ -123,6 +125,13 @@ function Hero() {
               Polymarket <b className="font-semibold text-white">{badge}</b>
             </span>
           </BlurFade>
+          {fromParlayAd && (
+            <BlurFade delay={0.1}>
+              <p data-variant="ad_match" className="mt-3 rounded-xl border border-gold/40 bg-gold/[.08] px-3 py-2 text-[14px] font-medium leading-snug text-white/90 sm:max-w-lg sm:text-base">
+                That parlay in the ad? <b className="text-gold">Real.</b> Get my next plays on your phone, free for 3 days.
+              </p>
+            </BlurFade>
+          )}
           <BlurFade delay={0.15}>
             <h1 className="mt-3 text-[34px] font-semibold sm:mt-6 leading-[1.05] tracking-[-0.03em] sm:text-6xl lg:text-[64px]">
               Stop guessing.
