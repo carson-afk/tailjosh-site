@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { fmt, sale, saleOn, salePrice, useCountdown, withPromo } from "@/lib/sale"
 import { C, attribution, metaIds, track } from "@/lib/track"
 import { startPageTracking } from "@/lib/analytics"
-import { badge, hits, memberHit, money, quotes } from "@/data"
+import { badge, hits, memberHit, money, quotes, type Hit } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
 const goFree = () => document.getElementById("free")?.scrollIntoView({ behavior: "smooth", block: "start" })
@@ -182,7 +182,7 @@ function Hero() {
           <BlurFade delay={0.4}>
             <div className="mt-2 grid grid-cols-3 lg:mt-6 gap-2 sm:max-w-lg">
               <MiniStat glow big="Top 0.1%" label="Global rank, Polymarket" />
-              <MiniStat tone="ember" big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-[#ff8a5c]" />x</>} label="Recent member hit" />
+              <MiniStat tone="ember" big={<><NumberTicker value={memberHit.multiple} decimalPlaces={0} delay={0.5} className="text-[#ff8a5c]" />x</>} label="Real member hit" />
               <MiniStat tone="soft" big="Daily" label={pickTime} />
             </div>
             <p className="mt-2 text-[11px] text-white/35">Member hit: {memberHit.name} turned {money(memberHit.stake)} into {money(memberHit.payout)} tailing Josh. Not typical; most long parlays lose.</p>
@@ -211,7 +211,6 @@ function DeskWins() {
           <div key={h.img} className={`absolute top-0 w-[220px] overflow-hidden rounded-2xl border border-white/15 bg-panel2 shadow-2xl shadow-black ${pos[i]}`}>
             <div className="relative h-[210px] overflow-hidden bg-black/40">
               <img src={h.img} alt={`${h.matchup} slip`} className="w-full object-cover object-top" />
-              <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-0.5 text-xs font-bold text-gold">WON</span>
             </div>
             <div className="px-3 py-2.5">
               <div className="truncate text-xs text-white/50">{h.matchup} · {h.when.split(" ")[0]}</div>
@@ -224,30 +223,57 @@ function DeskWins() {
   )
 }
 
-// Phones only: three real slips right under the headline, so proof shows before any scrolling.
+// Phones only: real wins right under the headline, so proof shows before any scrolling.
+// Big slips from Josh's own account, mixed with recent member plays (posted in the members chat before the game).
+const HERO_SLIPS = ["/assets/receipts/vikings-patriots.webp", "/assets/receipts/eagles-commanders.webp", "/assets/receipts/nba-3leg.webp"]
+type MemberWin = { tag: string; pick: string; odds: string; result: string }
+const memberWins: MemberWin[] = [
+  { tag: "NFL · Dec 20", pick: "Lions +4.5 (-108), Titans ML (-110), Golden U80 yds (+104)", odds: "3 for 3", result: "Lions 27-24 · Titans 20-14 · Golden 38 yds" },
+  { tag: "CBB · Dec 19", pick: "San Diego State +6.5", odds: "-113", result: "Won outright, 70-69" },
+  { tag: "CFB · Dec 18", pick: "BYU ML", odds: "+108", result: "BYU 31, Indiana 21" },
+  { tag: "NHL · Dec 17", pick: "Oilers ML", odds: "+104", result: "Oilers 5, Stars 1" },
+  { tag: "NBA · Dec 16", pick: "Luka 30+ pts + LaMelo 6+ ast", odds: "+130", result: "Both hit by halftime" },
+  { tag: "NHL · Dec 15", pick: "Brady Tkachuk to score", odds: "+186", result: "Goal in the 3rd" },
+  { tag: "NFL · Dec 13", pick: "Bucs/Ravens O40.5 + London 5+ rec + Panthers -4.5", odds: "+505", result: "All 3 legs hit" },
+  { tag: "NFL · Dec 13", pick: "Jordan Love U0.5 INT", odds: "+122", result: "3 TD, 0 INT" },
+]
 function HeroWins() {
-  const pick = ["/assets/receipts/vikings-patriots.webp", "/assets/receipts/eagles-commanders.webp", "/assets/receipts/nba-3leg.webp"]
-  const list = pick.map((i) => hits.find((h) => h.img === i)!).filter(Boolean)
+  const slips = HERO_SLIPS.map((i) => hits.find((h) => h.img === i)!).filter(Boolean)
+  const cards: ReactNode[] = []
+  const slipCard = (h: Hit) => (
+    <div key={h.img} className="w-[150px] flex-none snap-start overflow-hidden rounded-xl border border-white/10 bg-panel2">
+      <div className="h-[104px] overflow-hidden bg-black/40">
+        <img src={h.img} alt={`${h.matchup} slip`} className="w-full object-cover object-top" />
+      </div>
+      <div className="px-2 py-1.5">
+        <div className="truncate text-[11px] text-white/50">{h.matchup} · {h.when.split(" ")[0]}</div>
+        <div className="text-[13px] font-semibold"><span className="text-white/50">{money(Math.round(h.stake))} →</span> <span className="text-gold-grad">{money(Math.round(h.payout))}</span></div>
+      </div>
+    </div>
+  )
+  const playCard = (m: MemberWin, i: number) => (
+    <div key={"m" + i} className="flex w-[150px] flex-none snap-start flex-col rounded-xl border border-gold/25 bg-gradient-to-b from-gold/[.07] to-panel2 p-2.5">
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-gold/80">Members chat · {m.tag}</div>
+      <div className="mt-1 line-clamp-3 text-[13px] font-semibold leading-snug">{m.pick}</div>
+      <div className="mt-auto pt-1.5 text-xl font-bold tracking-tight text-gold-grad">{m.odds}</div>
+      <div className="line-clamp-2 text-[11px] leading-tight text-white/55">{m.result}</div>
+      <div className="mt-1 text-[10px] text-white/35">✓ Hit · sent before the game</div>
+    </div>
+  )
+  // Slip, play, slip, play... so the first screen shows both kinds.
+  let si = 0, mi = 0
+  while (si < slips.length || mi < memberWins.length) {
+    if (si < slips.length) cards.push(slipCard(slips[si++]))
+    if (mi < memberWins.length) { cards.push(playCard(memberWins[mi], mi)); mi++ }
+    if (si >= slips.length) while (mi < memberWins.length) { cards.push(playCard(memberWins[mi], mi)); mi++ }
+  }
   return (
     <div className="mt-3 lg:hidden">
       <div className="mb-1.5 flex items-center justify-between text-[12px]">
         <span className="font-semibold text-white/80">Some recent wins</span>
-        <span className="text-white/40">Real slips · swipe →</span>
+        <span className="text-white/40">{cards.length} real wins · swipe →</span>
       </div>
-      <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
-        {list.map((h) => (
-          <div key={h.img} className="w-[150px] flex-none snap-start overflow-hidden rounded-xl border border-white/10 bg-panel2">
-            <div className="relative h-[104px] overflow-hidden bg-black/40">
-              <img src={h.img} alt={`${h.matchup} slip`} className="w-full object-cover object-top" />
-              <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-gold">WON</span>
-            </div>
-            <div className="px-2 py-1.5">
-              <div className="truncate text-[11px] text-white/50">{h.matchup} · {h.when.split(" ")[0]}</div>
-              <div className="text-[13px] font-semibold"><span className="text-white/50">{money(Math.round(h.stake))} →</span> <span className="text-gold-grad">{money(Math.round(h.payout))}</span></div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">{cards}</div>
     </div>
   )
 }
@@ -351,11 +377,11 @@ function Hits() {
   return (
     <section data-sec="wins" className="border-y border-white/5 bg-panel px-5 py-16">
       <div className="mx-auto max-w-6xl">
-        <SectionHead kicker="Receipts" title="Some recent wins" sub="Real slips, straight from my Polymarket and sportsbook history." />
+        <SectionHead kicker="Receipts" title="More winning slips" sub="Real slips, straight from my Polymarket and sportsbook history." />
       </div>
       <div className="mt-8 space-y-3 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
         <Marquee pauseOnHover className="p-0 [--duration:70s] [--gap:.75rem]">
-          {hits.map((h) => <SlipCard key={h.img} h={h} onOpen={setOpen} />)}
+          {hits.filter((h) => !HERO_SLIPS.includes(h.img)).map((h) => <SlipCard key={h.img} h={h} onOpen={setOpen} />)}
         </Marquee>
       </div>
       <div className="mx-auto max-w-6xl">
