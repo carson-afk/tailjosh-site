@@ -124,8 +124,6 @@ async function lead(req, env, cors, ctx) {
     created_at: prev.created_at || now,
     updated_at: now,
   };
-  // A fresh trial / payment after a scheduled cancel means they're back: forget the old cancel.
-  if (/uncancel|cancel_unscheduled/.test(type) || (["trial", "active"].includes(status) && prev.status !== status)) delete c.cancel_scheduled_at;
   await putContact(env, c);
   const isNew = !prev.email;
   // Tell Meta about the signup from the server too, so ad blockers can't hide it.
