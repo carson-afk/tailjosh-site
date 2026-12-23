@@ -63,6 +63,7 @@ export default {
       if (url.pathname === "/trial-cut-test" && req.method === "POST") return await trialCutTest(req, env);
       if (url.pathname === "/retry-check" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); return json(await retryPastDue(env, true)); }
       if (url.pathname === "/health") return json({ ok: true });
+      if (url.pathname === "/health-check" && req.method === "POST") return json(await healthCheck(env, ctx, "deploy"), 200, OPEN_CORS);
       return json({ error: "not found" }, 404);
     } catch (e) {
       console.error("TJ error", e && e.stack || e);
@@ -73,10 +74,47 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(dailyReadout(env).catch((e) => console.error("readout", e)));
     ctx.waitUntil(retryPastDue(env).catch((e) => console.error("retry", e)));
+    ctx.waitUntil(healthCheck(env, ctx, "daily").catch((e) => console.error("health", e)));
   },
 };
 
 // ---------------- Free-play form ----------------
+// ---------------- Self-check (daily cron + after every deploy via POST /health-check) ----------------
+// 1) a test free signup really saves (HEALTH_EMAIL is deleted right after and skips Meta, stats, SendX and alerts);
+// 2) the trial checkout page loads with Whop Elements; 3) Whop's checkout script loads; 4) the Premium trial plan is live.
+// Josh gets a Whop push only when something fails. Last result: KV health:last.
+const HEALTH_EMAIL = "healthcheck@tailjosh.com";
+async function healthCheck(env, ctx, why) {
+  const last = await env.CONTACTS.get("health:last", "json").catch(() => null);
+  if (why === "deploy" && last && Date.now() - Date.parse(last.at) < 60000) return { ...last, cached: true };
+  const out = {};
+  const step = async (name, fn) => { try { const r = await fn(); out[name] = r === true ? "ok" : `FAIL ${r}`; } catch (e) { out[name] = `FAIL ${String(e && e.message || e).slice(0, 150)}`; } };
+  await step("free_signup", async () => {
+    const body = new URLSearchParams({ first_name: "Health", email: HEALTH_EMAIL, age_21: "yes", page: "https://tailjosh.com/?health=1" });
+    const r = await leadSafe(new Request("https://tailjosh.com/lead", { method: "POST", body, headers: { Origin: "https://tailjosh.com" } }), env, {}, null);
+    const j = await r.json().catch(() => ({}));
+    return r.ok && j.health ? true : `${r.status} ${JSON.stringify(j).slice(0, 100)}`;
+  });
+  await step("checkout_page", async () => {
+    const r = await fetch(`https://tailjosh.com/checkout/?plan=premium&health=${Date.now()}`, { cf: { cacheTtl: 0 } });
+    const t = await r.text();
+    return r.ok && /cdn\.whop\.com\/elements/.test(t) && /WhopElements/.test(t) ? true : `${r.status}, Whop embed ${/WhopElements/.test(t) ? "found" : "missing"}`;
+  });
+  await step("whop_script", async () => { const r = await fetch("https://cdn.whop.com/elements/amber/elements.js"); return r.ok || `${r.status}`; });
+  await step("home_page", async () => { const r = await fetch(`https://tailjosh.com/?health=${Date.now()}`); const t = await r.text(); return r.ok && /assets\/index-/.test(t) ? true : `${r.status}`; });
+  if (env.WHOP_API_KEY) await step("premium_trial_plan", async () => {
+    const r = await fetch("https://api.whop.com/api/v1/plans/plan_TQDJUAlm8FrSz", { headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` } });
+    if (!r.ok) return `${r.status}`;
+    const p = await r.json();
+    return (p.trial_period_days || 0) >= 3 ? true : `trial days ${p.trial_period_days}`;
+  });
+  const failed = Object.entries(out).filter(([, v]) => v !== "ok");
+  const res = { at: new Date().toISOString(), why, ok: !failed.length, ...out };
+  await env.CONTACTS.put("health:last", JSON.stringify(res), { expirationTtl: 30 * 86400 });
+  if (failed.length) await whopOwnerPush(env, { title: "Site check FAILED", content: failed.map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join(" · ").slice(0, 400) }).catch((e) => console.error("health push", e));
+  return res;
+}
+
 // If a free signup ever fails to save, keep the raw form in KV (failedlead:*) so the email isn't lost,
 // and push-alert Josh at most once an hour. Dec 18-21 a bug failed every signup silently.
 async function leadSafe(req, env, cors, ctx) {
@@ -148,6 +186,11 @@ async function lead(req, env, cors, ctx) {
     updated_at: now,
   };
   await putContact(env, c);
+  if (email === HEALTH_EMAIL) { // daily self-check: prove the save works, then leave no trace anywhere
+    const saved = await getContact(env, email);
+    await env.CONTACTS.delete(`c:${email}`);
+    return json(saved && saved.updated_at === now ? { ok: true, health: true } : { error: "health save not found" }, saved ? 200 : 500, cors);
+  }
   const isNew = !prev.email;
   // Tell Meta about the signup from the server too, so ad blockers can't hide it.
   const capi = metaCapiLead(env, req, f, c).catch((e) => console.error("meta capi", e));

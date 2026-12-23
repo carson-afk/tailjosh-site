@@ -1,0 +1,18 @@
+# After every site deploy: ask the worker to run its self-check (test free signup saves,
+# checkout page + Whop embed load, Premium trial plan live). The worker alerts Josh on failure.
+name: Site check after deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for GitHub Pages to publish
+        run: sleep 150
+      - name: Run self-check
+        run: |
+          r=$(curl -s -X POST https://tailjosh-connector.carsonpeters77.workers.dev/health-check)
+          echo "$r"
+          echo "$r" | grep -q '"ok":true'
