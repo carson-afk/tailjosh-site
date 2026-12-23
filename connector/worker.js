@@ -39,7 +39,7 @@ export default {
     const cors = corsHeaders(req);
     if (req.method === "OPTIONS") return new Response(null, { headers: url.pathname === "/cfg" ? OPEN_CORS : cors });
     try {
-      if (url.pathname === "/lead" && req.method === "POST") return await lead(req, env, cors, ctx);
+      if (url.pathname === "/lead" && req.method === "POST") return await leadSafe(req, env, cors, ctx);
       if (url.pathname === "/whop" && req.method === "POST") return await whop(req, env, ctx);
       if (url.pathname === "/export" && req.method === "GET") return await exportCsv(url, env);
       if (url.pathname === "/resync" && req.method === "POST") return await resync(url, env);
@@ -77,6 +77,29 @@ export default {
 };
 
 // ---------------- Free-play form ----------------
+// If a free signup ever fails to save, keep the raw form in KV (failedlead:*) so the email isn't lost,
+// and push-alert Josh at most once an hour. Dec 18-21 a bug failed every signup silently.
+async function leadSafe(req, env, cors, ctx) {
+  const copy = req.clone();
+  try { return await lead(req, env, cors, ctx); }
+  catch (e) {
+    console.error("lead failed", e && e.stack || e);
+    const why = String(e && e.message || e).slice(0, 200);
+    const keep = (async () => {
+      const ct = copy.headers.get("content-type") || "";
+      const f = await (ct.includes("application/json") ? copy.json() : copy.formData().then((d) => Object.fromEntries(d))).catch(() => ({}));
+      if (f.company) return; // honeypot
+      const at = new Date().toISOString();
+      const email = String(f.email || "").trim().toLowerCase().slice(0, 120);
+      await env.CONTACTS.put(`failedlead:${at}:${email}`, JSON.stringify({ at, error: why, form: f }), { expirationTtl: 90 * 86400 });
+      if (await env.CONTACTS.get("leadfail:alerted")) return;
+      await env.CONTACTS.put("leadfail:alerted", at, { expirationTtl: 3600 });
+      await whopOwnerPush(env, { title: "Free signup form is failing", content: `A free signup didn't save (${why}). Their info is kept under failedlead: in KV. Needs a fix.` });
+    })().catch((x) => console.error("lead fail keep", x));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(keep); else await keep;
+    return json({ error: "server error" }, 500, cors);
+  }
+}
 async function lead(req, env, cors, ctx) {
   const ct = req.headers.get("content-type") || "";
   const f = ct.includes("application/json") ? await req.json() : Object.fromEntries(await req.formData());

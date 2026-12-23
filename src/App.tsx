@@ -8,7 +8,7 @@ import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
 import { fmt, sale, saleOn, salePrice, useCountdown, withPromo } from "@/lib/sale"
 import { C, attribution, metaIds, track } from "@/lib/track"
-import { startPageTracking } from "@/lib/analytics"
+import { startPageTracking, ev } from "@/lib/analytics"
 import { badge, hits, memberHit, money, quotes, type Hit } from "@/data"
 
 const pickTime = C.pickTime || "1:00 PM ET"
@@ -601,11 +601,15 @@ function FreePlay() {
     }
     setBusy(true)
     try {
-      if (C.leadEndpoint) await fetch(C.leadEndpoint, { method: "POST", mode: "no-cors", body: new URLSearchParams(payload) })
-      else console.warn("TJ: leadEndpoint not set; lead not sent", payload)
+      if (C.leadEndpoint) {
+        // Read the server's answer, so a signup that didn't save shows an error instead of "You're in".
+        const r = await fetch(C.leadEndpoint, { method: "POST", body: new URLSearchParams(payload) })
+        if (!r.ok) { ev("lead_fail", String(r.status)); setErr("That didn't go through on our end. Please try again in a minute."); return }
+      } else console.warn("TJ: leadEndpoint not set; lead not sent", payload)
       track("Lead", {}, ids.event_id); setSmsOk(sms); setDone(true)
     } catch {
-      setErr("Something went wrong. Try again.")
+      ev("lead_fail", "network")
+      setErr("Couldn't reach our server. Check your connection and try again.")
     } finally { setBusy(false) }
   }
 
