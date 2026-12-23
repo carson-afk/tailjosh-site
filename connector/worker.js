@@ -199,7 +199,13 @@ async function whop(req, env, ctx) {
     ? "daily" : null;
   if (!plan) return json({ ok: true, ignored: "other product" });
 
-  let status = mapStatus(m.status);
+  // Paid-up-front plans (flash sale 12-23: $10 fee + 30-day "trial" on Whop, then $49.99/mo). Whop calls these
+  // "trialing", but the buyer already paid for the month: treat them as active (no trial emails/alerts, no trial
+  // cancel cut, they keep the 30 days). cfg paid_trial_plans = comma-separated plan ids (default: the flash plan).
+  const planId = m.plan_id || (m.plan && m.plan.id) || "";
+  const paidTrialPlans = ((await cfg(env, "paid_trial_plans")) || "plan_gOmRJybtSj5v0").split(/[\s,]+/).filter(Boolean);
+  const paidUpFront = !!planId && paidTrialPlans.includes(planId);
+  let status = paidUpFront && m.status === "trialing" ? "active" : mapStatus(m.status);
   if (/deactivated|went_invalid/.test(type) && status !== "past_due") status = "canceled";
   const days = Number(m.billing_period_days) || 0;
 
@@ -240,7 +246,7 @@ async function whop(req, env, ctx) {
       cancel_scheduled_at: new Date().toISOString(), updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() };
     // Trial cancel rule (Carson 12-18): cancelling during the free trial ends access right away, not at trial end.
     // Paid members who cancel keep what they paid for. Turn off with cfg trial_cancel_cut = "off".
-    const inTrial = m.status === "trialing" || (!m.status && prev.status === "trial");
+    const inTrial = !paidUpFront && (m.status === "trialing" || (!m.status && prev.status === "trial"));
     if (inTrial && m.id && (await cfg(env, "trial_cancel_cut")) !== "off") {
       c.trial_cut = await endTrialNow(env, m.id, whopUserId).catch((e) => `error ${e.message}`);
       console.log("trial cut", email, c.trial_cut);
@@ -603,7 +609,7 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm", "retry_payments", "retry_start", "payment_retry"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm", "paid_trial_plans", "retry_payments", "retry_start", "payment_retry"];
 const CFG_DEFAULTS = { retry_payments: "pay_6K5Kruq2ghbWOI,pay_GKJOjhPuAWRnUZ,pay_D1eKgQVj5gkYVU", retry_start: "2026-12-20", blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
