@@ -268,7 +268,8 @@ async function whop(req, env, ctx) {
   // Paid-up-front plans (flash sale 12-23: $10 fee + 30-day "trial" on Whop, then $49.99/mo). Whop calls these
   // "trialing", but the buyer already paid for the month: treat them as active (no trial emails/alerts, no trial
   // cancel cut, they keep the 30 days). cfg paid_trial_plans = comma-separated plan ids (default: the flash plan).
-  const planId = m.plan_id || (m.plan && m.plan.id) || "";
+  // Whop v1 webhooks put the plan id in variant_id (no plan_id / plan.id), so check that too.
+  const planId = m.plan_id || (m.plan && m.plan.id) || m.variant_id || "";
   const paidTrialPlans = ((await cfg(env, "paid_trial_plans")) || "plan_gOmRJybtSj5v0").split(/[\s,]+/).filter(Boolean);
   const paidUpFront = !!planId && paidTrialPlans.includes(planId);
   let status = paidUpFront && m.status === "trialing" ? "active" : mapStatus(m.status);
@@ -305,7 +306,10 @@ async function whop(req, env, ctx) {
   }
   // They turned off auto-renew (cancel at period end). Alert now, when they actually cancel, not days later when
   // access runs out. Their status stays trial/active until Whop ends the membership.
-  if (/cancel_scheduled/.test(type)) {
+  // Whop v1 sends cancels as membership.cancel_at_period_end_changed (true = cancelled, false = they undid it).
+  // The old cancel_scheduled name never arrives, so before this the trial cut and cancel alert never ran.
+  const cancelFlip = /cancel_at_period_end_changed/.test(type);
+  if (/cancel_scheduled/.test(type) || (cancelFlip && m.cancel_at_period_end === true)) {
     if (prev.cancel_scheduled_at) return json({ ok: true, already: "cancel_scheduled" });
     const c = { ...prev, email, plan, first_name: prev.first_name || (name || "").split(" ")[0] || "",
       period_end: m.current_period_end || m.renewal_period_end || prev.period_end || "",
@@ -340,7 +344,7 @@ async function whop(req, env, ctx) {
     updated_at: now,
   };
   // A fresh trial / payment after a scheduled cancel means they're back: forget the old cancel.
-  if (/uncancel|cancel_unscheduled/.test(type) || (["trial", "active"].includes(status) && prev.status !== status)) delete c.cancel_scheduled_at;
+  if (/uncancel|cancel_unscheduled/.test(type) || (cancelFlip && m.cancel_at_period_end === false) || (["trial", "active"].includes(status) && prev.status !== status)) delete c.cancel_scheduled_at;
   await putContact(env, c);
   const changed = prev.status !== c.status || prev.plan !== c.plan;
   // Analytics: credit the trial / payment / cancel to the ad that brought them, and tell Meta (StartTrial, Purchase).
