@@ -65,6 +65,8 @@ export default {
       // Admin: POST /first-month-check {key} = dry-run report; {key, run:true} = run the sweep now;
       // {key, membership:"mem_..."} = lower that membership's first month now (test / manual fix).
       if (url.pathname === "/first-month-check" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+        // {key, membership, schedule:"plan_..."|null} = test the month-2 switch on one membership (null clears it).
+        if (b.membership && "schedule" in b) { const p = await whopMem(env, b.membership, "PATCH", { scheduled_variant_id: b.schedule }); const g = await whopMem(env, b.membership); return json({ patch: p.status, patch_body: p.ok ? "" : p.t, scheduled: g.j.scheduled_variant_id ?? g.j.scheduled_variant ?? null, variant: memPlan(g.j), renewal: g.j.renewal_price }); }
         if (b.membership) { const g = await whopMem(env, b.membership); if (!g.ok) return json({ error: `lookup ${g.status}`, t: g.t }); return json(await firstMonthDrop(env, g.j, b.email || "", true) || { skipped: true, plan: memPlan(g.j), promo: g.j.promo_code_id || (g.j.promo_code && g.j.promo_code.id) || null, status: g.j.status, renewal_price: g.j.renewal_price }); }
         return json(await firstMonthSweep(env, !b.run)); }
       if (url.pathname === "/health") return json({ ok: true });
