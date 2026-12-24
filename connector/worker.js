@@ -360,7 +360,7 @@ async function whop(req, env, ctx) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(fx); else await fx;
   }
   // No "trial ends tomorrow" or pre-renewal reminders (Carson 12-14): trial_ending_soon enrolls nothing.
-  const enroll = /trial_ending_soon/.test(type) ? null : changed ? c.status : null;
+  let bgq = Promise.resolve(); const enroll = /trial_ending_soon/.test(type) ? null : changed ? c.status : null;
   await syncAll(env, c, enroll);
   if (changed) {
     // Trial / paid alerts name the ad that brought them. The ad is matched in whopFunnel (it waits for the
@@ -377,11 +377,11 @@ async function whop(req, env, ctx) {
   // Late joiner: new access on a day plays already went out -> email them today's plays.
   const PAID = ["trial", "active"];
   if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
-    await catchUp(env, c).catch((e) => console.error("catchup", e));
+    bgq = bgq.then(() => catchUp(env, c)).catch((e) => console.error("catchup", e));
   // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
   if (changed && c.status === "trial" && prev.status !== "trial")
-    await trialWelcome(env, c).catch((e) => console.error("trial welcome", e));
-  return json({ ok: true, plan, status });
+    bgq = bgq.then(() => trialWelcome(env, c)).catch((e) => console.error("trial welcome", e));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(bgq); else await bgq; return json({ ok: true, plan, status });
 }
 
 function mapStatus(s) {
