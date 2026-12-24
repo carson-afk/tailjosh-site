@@ -280,7 +280,8 @@ async function whop(req, env, ctx) {
   // payment, but the first 3 days are the trial. Active + a first period under 5 days = trialing, so trial alerts,
   // StartTrial, the trial-cancel cut and the first-month drop all work. cfg start_fee_plans = comma-separated plan ids.
   const startFeePlans = ((await cfg(env, "start_fee_plans")) || START_FEE_PLANS).split(/[\s,]+/).filter(Boolean);
-  if (m.status === "active" && planId && startFeePlans.includes(planId) && shortPeriod(m)) m.status = "trialing";
+  // After the first-month drop Whop moves the member to its own custom plan id, so also check our drop record.
+  if (m.status === "active" && m.id && shortPeriod(m) && ((planId && startFeePlans.includes(planId)) || (await env.CONTACTS.get(`fmd:${m.id}`)))) m.status = "trialing";
   const paidTrialPlans = ((await cfg(env, "paid_trial_plans")) || "plan_gOmRJybtSj5v0").split(/[\s,]+/).filter(Boolean);
   const paidUpFront = !!planId && paidTrialPlans.includes(planId);
   let status = paidUpFront && m.status === "trialing" ? "active" : mapStatus(m.status);
