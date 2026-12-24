@@ -10,6 +10,19 @@ export const sale = s
 export const salePrice = (full: number) => Math.floor(full * (100 - (s?.percentOff || 0)) + 1e-6) / 100
 export const fmt = (n: number) => "$" + (n % 1 ? n.toFixed(2) : n.toString())
 
+export type PlanKey = "daily" | "premiumMonthly" | "premiumAnnual"
+/** What a plan charges today to start the 3-day trial: the start fee, halved by the sale code
+ *  (XMASHALF covers the fee too), or the sale override (yearly keeps a $0 start during the sale). */
+export const startToday = (k: PlanKey) => {
+  const o = saleOn() ? s?.override?.[k] : undefined
+  if (o && o.startFee != null) return o.startFee
+  const fee = C.startFee || 0
+  return saleOn() ? salePrice(fee) : fee
+}
+/** "50¢", "$1", "$0" */
+export const fmtToday = (n: number) => (n > 0 && n < 1 ? Math.round(n * 100) + "¢" : fmt(n))
+export const todayLine = (k: PlanKey) => fmtToday(startToday(k)) + " today."
+
 export const withPromo = (url?: string) => {
   if (!url || !saleOn() || !s?.code) return url
   return url + (url.includes("?") ? "&" : "?") + "promoCode=" + encodeURIComponent(s.code)

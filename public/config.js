@@ -11,12 +11,20 @@ window.TJ_CONFIG = {
   // Checkout buttons open our own checkout page (tailjosh.com/checkout/), which shows Whop's
   // embedded checkout for these plan IDs. After the card is in, people land on /welcome/.
   checkout: {
-    daily: "/checkout/?plan=daily",                         // Basic $30/mo, 3-day free trial
-    premiumMonthly: "/checkout/?plan=premium",              // $49.99/mo, 3-day free trial
-    premiumAnnual: "/checkout/?plan=premium&billing=annual" // $349/yr, 3-day free trial
+    daily: "/checkout/?plan=daily",                         // Basic $30/mo, 3-day trial ($1 to start)
+    premiumMonthly: "/checkout/?plan=premium",              // $49.99/mo, 3-day trial ($1 to start)
+    premiumAnnual: "/checkout/?plan=premium&billing=annual" // $349/yr, 3-day trial ($1 to start)
   },
   // Whop plan IDs (Whop dashboard > Checkout links). Used by /checkout/.
+  // Every plan charges startFee today (Whop "initial fee"), then 3 days of access, then the plan price.
+  // To go back to the old $0 trials, swap in oldPlanIds and set startFee to 0.
   planIds: {
+    daily: "plan_pw10XIYRJj4VT",
+    premiumMonthly: "plan_8LIB7s0WmR9y3",
+    premiumAnnual: "plan_sqTzUPAF6xLUh"
+  },
+  startFee: 1,
+  oldPlanIds: { // $0 trials (until Dec 24, 2026)
     daily: "plan_esXilpmEjUCrO",
     premiumMonthly: "plan_TQDJUAlm8FrSz",
     premiumAnnual: "plan_GnEXjBnAJVP1y"
@@ -29,13 +37,18 @@ window.TJ_CONFIG = {
   },
 
   // Sale. While now < ends, the site shows the sale banner, countdown and sale prices,
-  // and adds ?promoCode=<code> to every checkout link. After it ends, everything reverts on its own.
-  // percentOff applies to the FIRST payment only (matches the Whop promo code setup).
+  // and checkout applies the promo code. After it ends, everything reverts on its own.
+  // XMASHALF = 50% off the first 2 payments on Whop: the start fee ($1 -> 50 cents) and the first month.
+  // Whop can't put that on a yearly plan, so yearly keeps the old $0-start plan + XMAS50 (first payment)
+  // until the sale ends ("override").
   sale: {
     name: "Christmas Sale",
-    code: "XMAS50",
+    code: "XMASHALF",
     percentOff: 50,
-    ends: "2026-12-31T23:59:00-08:00" // Dec 31, 11:59 PM Pacific
+    ends: "2026-12-31T23:59:00-08:00", // Dec 31, 11:59 PM Pacific
+    override: {
+      premiumAnnual: { planId: "plan_GnEXjBnAJVP1y", code: "XMAS50", startFee: 0 }
+    }
   },
 
   // Link to the public, timestamped record of every pick (wins and losses). Blank = hidden.
