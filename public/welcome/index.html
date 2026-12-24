@@ -18,23 +18,23 @@ h1{font-size:34px;line-height:1.1;margin:14px 0 6px;letter-spacing:-.02em}.sub{c
 <div class="step"><div class="n">2</div><div><b>Sign in with the same email you used here</b><p id="s2">Your access is already on that email. Nothing else to buy.</p></div></div>
 <div class="step"><div class="n">3</div><div><b>Turn on notifications</b><p id="s3"></p></div></div>
 <div id="extra"></div>
-<p class="small" id="trialnote" style="color:#b9b9c2">Heads up: your 3 free days are for trying it out. If you cancel during the trial, your access ends right away (you're never charged).</p>
+<p class="small" id="trialnote" style="color:#b9b9c2">Heads up: your 3-day trial is for trying it out. If you cancel during the trial, your access ends right away and you won't be charged the plan price.</p>
 <p class="small">Every play also goes to your email. Questions? <a href="mailto:support@tailjosh.com">support@tailjosh.com</a><br>21+ only. Picks are opinions, not guarantees. Gambling problem? Call 1-800-GAMBLER.</p>
 </main>
 <script>
 (function(){var q=new URLSearchParams(location.search);var p=(q.get("plan")||"daily").toLowerCase();var $=function(i){return document.getElementById(i)};
 var bell=function(c){return "Open Tail Josh, tap <b style='display:inline;color:#fff'>"+c+"</b>, tap the bell at the top and pick <b style='display:inline;color:#fff'>Everything</b>."};
 if(p==="premium"){$("badge").textContent="Premium";$("title").textContent="Welcome to Premium. 3 quick steps.";
-$("sub").textContent="Everything in Basic plus a minimum of 2 plays a day, Josh's notes and a direct line to me. Your 3 free days start now.";
+$("sub").textContent="Everything in Basic plus a minimum of 2 plays a day, Josh's notes and a direct line to me. Your 3-day trial starts now.";
 $("s3").innerHTML=bell("Basic plays")+" Then do the same for <b style='display:inline;color:#fff'>Premium plays</b> and <b style='display:inline;color:#fff'>Free play of the week</b>.";
 $("extra").innerHTML=(q.get("billing")==="annual")?"<div class='box'><b>You're on the yearly plan.</b> $349/yr, about $250 less than paying monthly. Nothing else to do.</div>":"<div class='box'><b>Tip:</b> on the yearly plan ($349/yr, about $29/month) you save about $250 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
 else if(p==="free"){$("badge").textContent="Free play";$("title").textContent="Your free play is on the way.";
 $("sub").textContent="One free play every week. It can come any day of the week (it depends on the slate) and always goes out before the game.";
 $("s2").innerHTML="Your free access is on that email. Not joined on Whop yet? <a href='https://whop.com/tailjosh-com/weekly-free-play/'>Join the free play here</a> (no card).";
 $("s3").innerHTML=bell("Free play of the week");
-{const saleOn=Date.now()<Date.parse("2026-12-31T23:59:00-08:00");$("extra").innerHTML="<div class='box'><b>🔥 Want a play today?</b><br>Start Basic free for 3 days. Today's play is waiting in the app as soon as you join. Then a minimum of 1 play a day, often more."+(saleOn?" Half off your first month through Dec 31.":"")+"<br><a class='cta' href='/checkout/?plan=daily'>Get today's play: 3 days free</a><br><small>Then "+(saleOn?"$15 for your first month, then ":"")+"$30/month. Cancel anytime before it renews.</small></div>";}}
+{const saleOn=Date.now()<Date.parse("2026-12-31T23:59:00-08:00");$("extra").innerHTML="<div class='box'><b>🔥 Want a play today?</b><br>Start Basic with a 3-day trial for "+(saleOn?"50¢":"$1")+". Today's play is waiting in the app as soon as you join. Then a minimum of 1 play a day, often more."+(saleOn?" Half off your first month through Dec 31.":"")+"<br><a class='cta' href='/checkout/?plan=daily'>Get today's play: 3-day trial</a><br><small>Then "+(saleOn?"$15 for your first month, then ":"")+"$30/month. Cancel anytime before it renews.</small></div>";}}
 else{$("badge").textContent="Basic";$("title").textContent="Welcome to Basic. 3 quick steps.";
-$("sub").textContent="A minimum of 1 play a day, often more, the same ones I'm betting. Bonus plays on big slates. Your 3 free days start now.";
+$("sub").textContent="A minimum of 1 play a day, often more, the same ones I'm betting. Bonus plays on big slates. Your 3-day trial starts now.";
 $("s3").innerHTML=bell("Basic plays")+" Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";}
 if(p==="free")$("trialnote").remove();
 document.title=$("title").textContent+" | Tail Josh";})();
