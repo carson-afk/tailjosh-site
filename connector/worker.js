@@ -120,10 +120,16 @@ async function healthCheck(env, ctx, why) {
   await step("whop_script", async () => { const r = await fetch("https://cdn.whop.com/elements/amber/elements.js"); return r.ok || `${r.status}`; });
   await step("home_page", async () => { const r = await fetch(`https://tailjosh.com/?health=${Date.now()}`); const t = await r.text(); return r.ok && /assets\/index-/.test(t) ? true : `${r.status}`; });
   if (env.WHOP_API_KEY) await step("premium_trial_plan", async () => {
-    const r = await fetch("https://api.whop.com/api/v1/plans/plan_TQDJUAlm8FrSz", { headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` } });
-    if (!r.ok) return `${r.status}`;
+    // Check the plan the site's checkout actually uses (config.js planIds.premiumMonthly), so a plan swap
+    // (Dec 24: $0 trial -> $1 start fee) is followed automatically. OK = a 3-day trial or a small start fee.
+    const cfgJs = await (await fetch(`https://tailjosh.com/config.js?health=${Date.now()}`)).text();
+    const id = ((cfgJs.split(/planIds\s*:/)[1] || "").match(/premiumMonthly\s*:\s*"(plan_[A-Za-z0-9]+)"/) || [])[1];
+    if (!id) return "no premium plan id in config.js";
+    const r = await fetch(`https://api.whop.com/api/v1/plans/${id}`, { headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` } });
+    if (!r.ok) return `${id} ${r.status}`;
     const p = await r.json();
-    return (p.trial_period_days || 0) >= 3 ? true : `trial days ${p.trial_period_days}`;
+    const fee = Number(p.initial_price || 0);
+    return (p.trial_period_days || 0) >= 3 || (fee > 0 && fee <= 5) ? true : `${id}: trial days ${p.trial_period_days}, start fee ${fee}`;
   });
   const failed = Object.entries(out).filter(([, v]) => v !== "ok");
   const res = { at: new Date().toISOString(), why, ok: !failed.length, ...out };
