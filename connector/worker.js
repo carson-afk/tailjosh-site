@@ -98,6 +98,14 @@ export default {
           log.push({ patch: pr.status, body: pr.ok ? "" : (await pr.text()).slice(0, 400) }); g = await get();
         }
         return json({ log, gallery: g.map((x) => ({ id: x.id, url: x.url })) }); }
+      // Admin: make a reusable checkout configuration for a plan that lets returning buyers get the trial again
+      // (Whop default is one trial per account per plan). {key, plan, trial_eligibility?}
+      if (url.pathname === "/checkout-config" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+        const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" };
+        if (b.get) { const r = await fetch(`https://api.whop.com/api/v1/checkout_configurations/${b.get}`, { headers: H }); return json({ status: r.status, body: (await r.text()).slice(0, 1500) }); }
+        const r = await fetch("https://api.whop.com/api/v1/checkout_configurations", { method: "POST", headers: H,
+          body: JSON.stringify({ variant_id: b.plan, trial_eligibility: b.trial_eligibility || "always", metadata: { made_by: "tailjosh-worker" } }) });
+        return json({ status: r.status, body: (await r.text()).slice(0, 1500) }); }
       if (url.pathname === "/health") return json({ ok: true });
       if (url.pathname === "/health-check" && req.method === "POST") return json(await healthCheck(env, ctx, "deploy"), 200, OPEN_CORS);
       return json({ error: "not found" }, 404);
