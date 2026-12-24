@@ -591,7 +591,7 @@ function alertContent(c, kind) {
         Date.now() < Date.parse("2027-01-01T08:00:00Z") ? "Christmas sale emails go out on day 2 and day 8, and stop if they buy." : "",
         "They're not in the Whop app unless they tap \"Join free in the app\"."].filter(Boolean) },
     trial: { emoji: "🎉", subject: `New ${plan} trial: ${who}${annual ? " (annual)" : ""}`,
-      head: `${who} started a 3-day free trial of ${plan} (${price} after the trial).`,
+      head: `${who} started a 3-day $1 trial of ${plan} (${price} after the trial).`,
       next: ["Their trial welcome email just went out, with the 3 steps to get the Whop app.",
         `They now get ${plays} in the Whop app + by email.`,
         c.period_end ? `Trial turns paid on ${day(c.period_end)} unless they cancel.` : "Trial turns paid after 3 days unless they cancel."] },
@@ -604,7 +604,7 @@ function alertContent(c, kind) {
       head: `${who}'s ${plan} payment failed.`,
       next: ["The card-failed emails are going out (3 emails with the update-card link).", "Whop retries the card automatically."] },
     cancel_scheduled: { emoji: "❌", subject: `Cancelled: ${who} (${plan}${c.status === "trial" ? " trial" : ""})`,
-      head: `${who} cancelled ${plan}${c.status === "trial" ? " during the free trial" : ""}.`,
+      head: `${who} cancelled ${plan}${c.status === "trial" ? " during the trial" : ""}.`,
       next: c.trial_cut && /^ended/.test(c.trial_cut) ? ["Their access was ended right away (trial cancel rule). Nothing is charged.",
         /dm sent/.test(c.trial_cut) ? "They got a Whop DM explaining that cancelling during the trial ends access." : "The Whop DM explaining the rule did not go through, so they only got Whop's cancel email.",
         "The win-back emails start now. You won't get a second alert."]
@@ -720,7 +720,7 @@ async function whopPostAsUser(env, tier, content, dry) {
 
 // End a trial membership now (Whop: cancel without cancel_at_period_end = access ends immediately), then DM them why.
 // Returns "ended, dm sent" / "ended, dm <error>" / an error string.
-const TRIAL_CUT_DM = "Hey, quick heads up. The 3-day free trial is for people who are actually trying Tail Josh, so if you cancel during the trial, your access ends right away. Since you cancelled, your access has been closed. You won't be charged anything. If you want to give it a real shot later, you're welcome back anytime. 21+. Bet only what you can afford to lose.";
+const TRIAL_CUT_DM = "Hey, quick heads up. The 3-day trial is for people who are actually trying Tail Josh, so if you cancel during the trial, your access ends right away. Since you cancelled, your access has been closed. You won't be charged anything more. If you want to give it a real shot later, you're welcome back anytime. 21+. Bet only what you can afford to lose.";
 // Carson 12-23: sent only to people who cancel within cfg quick_cancel_hours (default 6) of starting. {name} = " First".
 const QUICK_CANCEL_DM = "Hey{name}, starting a trial and canceling it right away isn't cool. Trials are for people who actually want to give it a shot, so your access is off. If you want to give it a real try, you're welcome to sign up again.";
 async function endTrialNow(env, membershipId, userId, dmText) {
@@ -910,7 +910,7 @@ function playLine(x) {
 }
 function chatText(label, play, note, test, tier, lean) {
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
-  const upsell = tier === "free" ? "\n\nWant a play like this every day? Basic and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop" : "";
+  const upsell = tier === "free" ? "\n\nWant a play like this every day? Basic and Premium start with a 3-day trial for $1: tailjosh.com/?go=plans&utm_source=whop" : "";
   const notes = lean ? `${play ? "\n\n" : ""}📝 JOSH'S NOTES (a lean, not a play)\n${lean}` : "";
   const head = play ? label.toUpperCase() : "📝 JOSH'S NOTES (a lean, not a play)";
   return `${test ? "TEST (ignore) · " : ""}${head} · ${day}\n\n${play || ""}${play && note ? `\n\nWhy: ${note}` : ""}${play ? notes : lean}${upsell}\n\n21+ · Bet only what you can afford to lose.`;
@@ -1140,7 +1140,7 @@ function playEmail(label, play, note, when, tier, lean) {
     ? `<b>Get the next one as a phone notification (free):</b> download the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), then <a ${a} href="${FREE_JOIN}">join the free play here</a> with this same email and turn notifications to Everything.`
     : `<b>Get it as a phone notification:</b> open the Whop app (<a ${a} href="${APP_IOS}">iPhone</a> · <a ${a} href="${APP_ANDROID}">Android</a>), sign in with this same email, open Tail Josh &gt; <b>${chat}</b>, tap the bell and pick Everything.`;
   const upsell = tier === "free"
-    ? `<p ${p}>Want a play like this every day? Basic and Premium both start with 3 days free. <a ${a} href="https://tailjosh.com/?go=plans&utm_source=email&utm_medium=email&utm_campaign=free_play_email">See the plans</a>.</p>` : "";
+    ? `<p ${p}>Want a play like this every day? Basic and Premium both start with a 3-day trial for $1. <a ${a} href="https://tailjosh.com/?go=plans&utm_source=email&utm_medium=email&utm_campaign=free_play_email">See the plans</a>.</p>` : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff"><div style="background:#ffffff;max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <p style="margin:0 0 6px;color:#777;font-size:13px">${esc(label)} · ${esc(when)} ET</p>
@@ -1188,7 +1188,7 @@ let auto=true;d.querySelector(".sp").onchange=()=>{auto=false};d.querySelector("
 function plays(){return[...document.querySelectorAll("#plays .card")].map(c=>({sport:c.querySelector(".sp").value,pick:c.querySelector(".pk").value.trim(),odds:c.querySelector(".od").value.trim(),units:c.querySelector(".un").value.trim(),time:c.querySelector(".tm").value.trim()})).filter(x=>x.pick)}
 function line(x){let o=x.odds;if(/^\\d+$/.test(o))o="+"+o;const u=x.units.replace(/u(nits?)?$/i,"");return[(E[x.sport]?E[x.sport]+" ":"")+x.pick+(o?" ("+o+")":""),x.time].filter(Boolean).join(" · ")}
 function pv(){const ps=plays();const day=new Date().toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric"});const w=$("why").value.trim();const ln=$("lean").value.trim();
-$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"BASIC PLAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Basic and Premium start with 3 days free: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
+$("pv").textContent=(tier==="premium"?"PREMIUM PLAY":tier==="free"?"FREE PLAY OF THE WEEK":"BASIC PLAY")+" · "+day+"\\n\\n"+(ps.length?ps.map(line).join("\\n")+(w?"\\n\\nWhy: "+w:""):(ln?"":"(your play shows here)"))+(ln?(ps.length?"\\n\\n":"")+"📝 JOSH'S NOTES (a lean, not a play)\\n"+ln:"")+(tier==="free"?"\\n\\nWant a play like this every day? Basic and Premium start with a 3-day trial for $1: tailjosh.com/?go=plans&utm_source=whop":"")+"\\n\\n21+ · Bet only what you can afford to lose."}
 $("add").onclick=addPlay;$("why").oninput=pv;$("lean").oninput=pv;addPlay();
 try{$("key").value=localStorage.getItem("tjkey")||""}catch(e){}
 for(const t of ["daily","premium","free"])$("t-"+t).onclick=()=>{tier=t;for(const u of ["daily","premium","free"])$("t-"+u).classList.toggle("on",t===u);pv()};
@@ -1216,7 +1216,7 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;bor
 <div id="login"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button class="btn" id="go" type="button">Show members</button></div>
 <div id="app" hidden><input id="q" placeholder="Search name or email"><div class="chips" id="chips"></div><div id="list"></div></div><div id="out"></div></main>
 <script>{const $=id=>document.getElementById(id);let all=[],f="all";
-const G={free:["Free play (email only)","#3a3a44","#ddd"],trial:["Free trial","#2b4a7a","#fff"],daily:["Basic","#7a5a12","#fff"],premium:["Premium","#ffb238","#111"],past_due:["Card failed","#8a2b2b","#fff"],canceled:["Cancelled","#555","#fff"]};
+const G={free:["Free play (email only)","#3a3a44","#ddd"],trial:["Trial","#2b4a7a","#fff"],daily:["Basic","#7a5a12","#fff"],premium:["Premium","#ffb238","#111"],past_due:["Card failed","#8a2b2b","#fff"],canceled:["Cancelled","#555","#fff"]};
 function grp(m){if(m.status==="past_due")return"past_due";if(m.status==="canceled")return"canceled";if(m.status==="trial")return"trial";if(m.status==="active")return m.plan==="premium"?"premium":"daily";return"free"}
 function days(d){if(!d)return"";const n=Math.floor((Date.now()-new Date(d))/864e5);return n<=0?"today":n===1?"1 day ago":n+" days ago"}
 function esc(x){return String(x||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
