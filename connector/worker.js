@@ -62,6 +62,11 @@ export default {
       if (url.pathname === "/whop-user-test" && req.method === "POST") return await whopUserTest(req, env);
       if (url.pathname === "/trial-cut-test" && req.method === "POST") return await trialCutTest(req, env);
       if (url.pathname === "/retry-check" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403); return json(await retryPastDue(env, true)); }
+      // Admin: POST /first-month-check {key} = dry-run report; {key, run:true} = run the sweep now;
+      // {key, membership:"mem_..."} = lower that membership's first month now (test / manual fix).
+      if (url.pathname === "/first-month-check" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+        if (b.membership) { const g = await whopMem(env, b.membership); if (!g.ok) return json({ error: `lookup ${g.status}`, t: g.t }); return json(await firstMonthDrop(env, g.j, b.email || "", true) || { skipped: true, plan: memPlan(g.j), promo: g.j.promo_code_id || (g.j.promo_code && g.j.promo_code.id) || null, status: g.j.status, renewal_price: g.j.renewal_price }); }
+        return json(await firstMonthSweep(env, !b.run)); }
       if (url.pathname === "/health") return json({ ok: true });
       if (url.pathname === "/health-check" && req.method === "POST") return json(await healthCheck(env, ctx, "deploy"), 200, OPEN_CORS);
       return json({ error: "not found" }, 404);
@@ -74,6 +79,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(dailyReadout(env).catch((e) => console.error("readout", e)));
     ctx.waitUntil(retryPastDue(env).catch((e) => console.error("retry", e)));
+    ctx.waitUntil(firstMonthSweep(env).catch((e) => console.error("first month sweep", e)));
     ctx.waitUntil(healthCheck(env, ctx, "daily").catch((e) => console.error("health", e)));
   },
 };
@@ -303,6 +309,13 @@ async function whop(req, env, ctx) {
   if (blocked.includes(email)) {
     await putContact(env, { ...prev, email, plan, status, blocked: true, updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() });
     return json({ ok: true, ignored: "blocked" });
+  }
+  // $1 start + half-off first month (Carson 12-24): Whop codes can't skip the $1 start fee, so right after a sale
+  // signup we lower THIS member's renewal price (first month) and read it back; the 7 AM cron re-checks and, once
+  // month 1 is paid, schedules the switch to the full-price plan for month 2. See firstMonthDrop below.
+  if (m.id && m.status === "trialing" && !m.cancel_at_period_end) {
+    const fm = firstMonthDrop(env, m, email).catch((e) => console.error("first month drop", e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(fm); else await fm;
   }
   // They turned off auto-renew (cancel at period end). Alert now, when they actually cancel, not days later when
   // access runs out. Their status stays trial/active until Whop ends the membership.
@@ -685,7 +698,7 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm", "quick_cancel_dm", "quick_cancel_hours", "dm_user", "paid_trial_plans", "retry_payments", "retry_start", "payment_retry"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm", "quick_cancel_dm", "quick_cancel_hours", "dm_user", "paid_trial_plans", "retry_payments", "retry_start", "payment_retry", "first_month_prices", "first_month_full", "first_month_until"];
 const CFG_DEFAULTS = { retry_payments: "pay_6K5Kruq2ghbWOI,pay_GKJOjhPuAWRnUZ,pay_D1eKgQVj5gkYVU", retry_start: "2026-12-20", blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -752,6 +765,96 @@ async function whopDm(env, userId, content) {
   const r = await fetch("https://api.whop.com/api/v1/messages", { method: "POST", headers: H(k), body: JSON.stringify({ channel_id: id, content }) });
   return r.ok ? "sent" : `message ${r.status}: ${(await r.text()).slice(0, 200)}`;
 }
+// ---------------- $1 start, half-off first month (Carson 12-24) ----------------
+// Checkout charges a plain $1 (no promo code). Whop can only LOWER a membership's renewal price, so:
+// 1) on the trial webhook: PATCH renewal_price to the sale price (Premium $24.99, Basic $15), read it back, retry 3x,
+//    loud owner alert if it didn't stick (no sale signup may reach its first charge at full price);
+// 2) daily cron: re-check every record; retry failed drops while still trialing; once month 1 is paid (status active),
+//    set scheduled_variant_id = the full-price plan (same billing period, no fee, no trial) so month 2 is full price.
+// cfg first_month_prices "plan:price,..." (from-plan -> sale price), first_month_full "plan:plan,..." (from -> full-price
+// variant), first_month_until = ISO end of sale signups. KV fmd:<membership id> = record. Off: first_month_prices=off.
+const FM_PRICES = "plan_8LIB7s0WmR9y3:24.99,plan_pw10XIYRJj4VT:15";
+const FM_FULL = "plan_8LIB7s0WmR9y3:plan_KRmkTy5C3ZEge,plan_pw10XIYRJj4VT:plan_jI8wMtNG6Lzrq";
+const FM_UNTIL = "2027-01-01T07:59:59Z"; // Dec 31, 11:59 PM PT
+const pairs = (s) => Object.fromEntries(String(s || "").split(/[\s,]+/).filter(Boolean).map((x) => x.split(":")));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function whopMem(env, id, method, body) {
+  const r = await fetch(`https://api.whop.com/api/v1/memberships/${id}`, { method: method || "GET",
+    headers: { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch (e) {}
+  return { ok: r.ok, status: r.status, j, t: t.slice(0, 200) };
+}
+const memPlan = (m) => m.plan_id || (m.plan && m.plan.id) || m.variant_id || (m.variant && m.variant.id) || "";
+const same = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
+async function firstMonthDrop(env, m, email, force) {
+  const conf = (await cfg(env, "first_month_prices")) || FM_PRICES;
+  if (conf === "off" || !env.WHOP_API_KEY) return null;
+  const planId = memPlan(m), price = Number(pairs(conf)[planId]);
+  if (!price) return null;
+  if (m.promo_code_id || (m.promo_code && m.promo_code.id)) return null; // a code (e.g. XMASHALF) already discounts it
+  const until = Date.parse((await cfg(env, "first_month_until")) || FM_UNTIL);
+  const started = Date.parse(m.created_at || "") || Date.now();
+  if (started > until) return null;
+  const key = `fmd:${m.id}`;
+  const rec = (await env.CONTACTS.get(key, "json").catch(() => null)) || {};
+  if (!force && rec.state && rec.state !== "failed") return rec;
+  let got = "", err = "";
+  for (let i = 0; i < 3; i++) {
+    const p = await whopMem(env, m.id, "PATCH", { renewal_price: price });
+    if (!p.ok) err = `${p.status} ${p.t}`;
+    const g = await whopMem(env, m.id);
+    if (g.ok) { got = g.j.renewal_price; if (same(got, price)) break; }
+    await wait(1500 * (i + 1));
+  }
+  const ok = same(got, price);
+  const out = { ...rec, membership: m.id, email: email || rec.email || "", plan: planId, price, got, err: ok ? "" : err,
+    state: ok ? "dropped" : "failed", full: pairs((await cfg(env, "first_month_full")) || FM_FULL)[planId] || "",
+    started_at: rec.started_at || m.created_at || new Date().toISOString(), checked_at: new Date().toISOString() };
+  await env.CONTACTS.put(key, JSON.stringify(out), { expirationTtl: 120 * 86400 });
+  if (!ok && !rec.alerted_fail) {
+    await whopOwnerPush(env, { title: "⚠️ First-month price NOT lowered", content: `${out.email || m.id}: their first charge is still $${got || "?"}, not $${price}. Fix it in Whop (membership ${m.id}) before the trial ends. ${err}`.slice(0, 480) }).catch(() => {});
+    out.alerted_fail = true; await env.CONTACTS.put(key, JSON.stringify(out), { expirationTtl: 120 * 86400 });
+  }
+  console.log("first month drop", m.id, out.state, got);
+  return out;
+}
+// Daily: re-check every record. dry = report only (POST /first-month-check).
+async function firstMonthSweep(env, dry) {
+  const out = [];
+  const list = await env.CONTACTS.list({ prefix: "fmd:" });
+  for (const k of list.keys) {
+    const rec = await env.CONTACTS.get(k.name, "json").catch(() => null);
+    if (!rec || rec.state === "switched" || rec.state === "ended") { out.push(`${k.name}: ${rec && rec.state}`); continue; }
+    const g = await whopMem(env, rec.membership);
+    if (!g.ok) { out.push(`${rec.email}: lookup ${g.status}`); continue; }
+    const m = g.j, st = m.status, rp = m.renewal_price;
+    if (/canceled|cancelled|expired|completed/.test(st || "") || m.cancel_at_period_end) {
+      if (!dry) await env.CONTACTS.put(k.name, JSON.stringify({ ...rec, state: "ended", checked_at: new Date().toISOString() }), { expirationTtl: 30 * 86400 });
+      out.push(`${rec.email}: ${st}${m.cancel_at_period_end ? " (cancelling)" : ""}, left alone`); continue;
+    }
+    if (st === "trialing") {
+      if (same(rp, rec.price)) { out.push(`${rec.email}: trial, first month $${rp} OK`); continue; }
+      out.push(`${rec.email}: trial, renewal $${rp} NOT $${rec.price}${dry ? "" : ", retrying"}`);
+      if (!dry) await firstMonthDrop(env, { ...m, id: rec.membership, created_at: rec.started_at }, rec.email, true);
+      continue;
+    }
+    if (st === "active" || st === "past_due") {
+      // Month 1 has been charged (or tried). Schedule full price for month 2 (only once it was actually paid: active).
+      if (st !== "active") { out.push(`${rec.email}: past due, switch waits until paid`); continue; }
+      if (!rec.full) { out.push(`${rec.email}: active, no full-price plan configured`); continue; }
+      if (dry) { out.push(`${rec.email}: paid month 1, would schedule ${rec.full}`); continue; }
+      const p = await whopMem(env, rec.membership, "PATCH", { scheduled_variant_id: rec.full });
+      const ok = p.ok;
+      await env.CONTACTS.put(k.name, JSON.stringify({ ...rec, state: ok ? "switched" : "switch_failed", switch_err: ok ? "" : `${p.status} ${p.t}`, checked_at: new Date().toISOString() }), { expirationTtl: 120 * 86400 });
+      out.push(`${rec.email}: month 2 full price ${ok ? "scheduled" : `FAILED ${p.status}`}`);
+      if (!ok) await whopOwnerPush(env, { title: "⚠️ Month-2 price switch failed", content: `${rec.email}: couldn't schedule full price for month 2 (${p.status}). They'd stay at $${rec.price}/mo until fixed in Whop.`.slice(0, 480) }).catch(() => {});
+      continue;
+    }
+    out.push(`${rec.email}: ${st}`);
+  }
+  return { checked: out.length, out };
+}
+
 // Daily card retry (Carson 12-19): Whop only retries a failed renewal every few days, so the 7 AM PT cron
 // charges each listed past-due payment again, every day, until it's paid. Same bill each time (never a new charge).
 // cfg retry_payments = "pay_x,pay_y" (list to retry), retry_start = first day (YYYY-MM-DD, UTC), payment_retry=off stops it.
