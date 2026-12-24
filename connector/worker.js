@@ -276,6 +276,11 @@ async function whop(req, env, ctx) {
   // cancel cut, they keep the 30 days). cfg paid_trial_plans = comma-separated plan ids (default: the flash plan).
   // Whop v1 webhooks put the plan id in variant_id (no plan_id / plan.id), so check that too.
   const planId = m.plan_id || (m.plan && m.plan.id) || m.variant_id || "";
+  // $1-to-start plans (Carson 12-23): Whop marks these "active" from the first minute because the $1 is a real
+  // payment, but the first 3 days are the trial. Active + a first period under 5 days = trialing, so trial alerts,
+  // StartTrial, the trial-cancel cut and the first-month drop all work. cfg start_fee_plans = comma-separated plan ids.
+  const startFeePlans = ((await cfg(env, "start_fee_plans")) || START_FEE_PLANS).split(/[\s,]+/).filter(Boolean);
+  if (m.status === "active" && planId && startFeePlans.includes(planId) && shortPeriod(m)) m.status = "trialing";
   const paidTrialPlans = ((await cfg(env, "paid_trial_plans")) || "plan_gOmRJybtSj5v0").split(/[\s,]+/).filter(Boolean);
   const paidUpFront = !!planId && paidTrialPlans.includes(planId);
   let status = paidUpFront && m.status === "trialing" ? "active" : mapStatus(m.status);
@@ -698,7 +703,7 @@ async function alertTest(req, env) {
 
 // ---------------- Post a play (one step: Whop chat + email) ----------------
 const OPEN_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
-const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm", "quick_cancel_dm", "quick_cancel_hours", "dm_user", "paid_trial_plans", "retry_payments", "retry_start", "payment_retry", "first_month_prices", "first_month_full", "first_month_until"];
+const CFG_KEYS = ["whop_user", "hook_daily", "hook_premium", "hook_free", "seg_daily", "seg_premium", "seg_free", "sender", "test_seg", "alert_seg", "alert_exp", "alert_target", "trial_welcome", "blocked", "trial_cancel_cut", "trial_cut_dm", "quick_cancel_dm", "quick_cancel_hours", "dm_user", "paid_trial_plans", "retry_payments", "retry_start", "payment_retry", "start_fee_plans", "first_month_prices", "first_month_full", "first_month_until"];
 const CFG_DEFAULTS = { retry_payments: "pay_6K5Kruq2ghbWOI,pay_GKJOjhPuAWRnUZ,pay_D1eKgQVj5gkYVU", retry_start: "2026-12-20", blocked: "maine9933@gmail.com", seg_daily: "oyjLvv07F9znnR0l9B60OA", seg_premium: "CcS3MpRgaxch34WixFUKnE", seg_free: "su8QcFuwNLTjhC3m8bYnwx" }; // SendX "Daily plays (trial + paid)"
 const cfg = async (env, k) => (await env.CONTACTS.get(`cfg:${k}`)) || CFG_DEFAULTS[k] || "";
 
@@ -776,6 +781,14 @@ async function whopDm(env, userId, content) {
 const FM_PRICES = "plan_8LIB7s0WmR9y3:24.99,plan_pw10XIYRJj4VT:15";
 const FM_FULL = "plan_8LIB7s0WmR9y3:plan_KRmkTy5C3ZEge,plan_pw10XIYRJj4VT:plan_jI8wMtNG6Lzrq";
 const FM_UNTIL = "2027-01-01T07:59:59Z"; // Dec 31, 11:59 PM PT
+const START_FEE_PLANS = "plan_8LIB7s0WmR9y3,plan_pw10XIYRJj4VT,plan_sqTzUPAF6xLUh";
+// The membership's current period is the 3-day trial (not a paid month or year).
+const periodDays = (m) => {
+  const a = Date.parse(m.current_period_start || m.renewal_period_start || m.created_at || ""), b = Date.parse(m.current_period_end || m.renewal_period_end || "");
+  return a && b ? (b - a) / 864e5 : NaN;
+};
+const shortPeriod = (m) => periodDays(m) < 5;
+const money = (x) => (x && typeof x === "object" ? Number(x.amount) : Number(x));
 const pairs = (s) => Object.fromEntries(String(s || "").split(/[\s,]+/).filter(Boolean).map((x) => x.split(":")));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function whopMem(env, id, method, body) {
@@ -785,7 +798,7 @@ async function whopMem(env, id, method, body) {
   return { ok: r.ok, status: r.status, j, t: t.slice(0, 200) };
 }
 const memPlan = (m) => m.plan_id || (m.plan && m.plan.id) || m.variant_id || (m.variant && m.variant.id) || "";
-const same = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
+const same = (a, b) => Math.abs(money(a) - money(b)) < 0.005;
 async function firstMonthDrop(env, m, email, force) {
   const conf = (await cfg(env, "first_month_prices")) || FM_PRICES;
   if (conf === "off" || !env.WHOP_API_KEY) return null;
@@ -803,7 +816,7 @@ async function firstMonthDrop(env, m, email, force) {
     const p = await whopMem(env, m.id, "PATCH", { renewal_price: price });
     if (!p.ok) err = `${p.status} ${p.t}`;
     const g = await whopMem(env, m.id);
-    if (g.ok) { got = g.j.renewal_price; if (same(got, price)) break; }
+    if (g.ok) { got = money(g.j.renewal_price); if (same(got, price)) break; }
     await wait(1500 * (i + 1));
   }
   const ok = same(got, price);
@@ -827,7 +840,9 @@ async function firstMonthSweep(env, dry) {
     if (!rec || rec.state === "switched" || rec.state === "ended") { out.push(`${k.name}: ${rec && rec.state}`); continue; }
     const g = await whopMem(env, rec.membership);
     if (!g.ok) { out.push(`${rec.email}: lookup ${g.status}`); continue; }
-    const m = g.j, st = m.status, rp = m.renewal_price;
+    const m = g.j, rp = money(m.renewal_price);
+    // A $1-start membership is "active" during its 3-day trial too; it's only past month 1 once a longer period began.
+    const st = m.status === "active" && shortPeriod(m) ? "trialing" : m.status;
     if (/canceled|cancelled|expired|completed/.test(st || "") || m.cancel_at_period_end) {
       if (!dry) await env.CONTACTS.put(k.name, JSON.stringify({ ...rec, state: "ended", checked_at: new Date().toISOString() }), { expirationTtl: 30 * 86400 });
       out.push(`${rec.email}: ${st}${m.cancel_at_period_end ? " (cancelling)" : ""}, left alone`); continue;
