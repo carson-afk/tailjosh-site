@@ -6,7 +6,7 @@ import { BlurFade } from "@/components/ui/blur-fade"
 import { BorderBeam } from "@/components/ui/border-beam"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { cn } from "@/lib/utils"
-import { fmt, sale, saleOn, salePrice, todayLine, useCountdown, withPromo } from "@/lib/sale"
+import { fmt, fmtToday, sale, saleOn, salePrice, startToday, todayLine, useCountdown, withPromo } from "@/lib/sale"
 import { C, attribution, metaIds, track } from "@/lib/track"
 import { startPageTracking, ev } from "@/lib/analytics"
 import { badge, hits, memberHit, money, quotes, type Hit } from "@/data"
@@ -148,7 +148,7 @@ function Hero() {
               className="relative isolate flex h-14 w-full items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember text-lg font-bold text-black active:scale-[.98] mt-4 sm:mt-7 sm:w-auto sm:px-10"
             >
               <TrialGlow />
-              Start your 3-day trial
+              {`${fmt(C.startFee || 0)} for 3 days`}
             </a>
             <p className="mt-2 hidden text-center text-[13px] text-white/55 sm:block sm:text-left">{todayLine("premiumMonthly")}</p>
             <p className="mt-2 text-center text-[13px] font-semibold text-white/80 sm:hidden">{todayLine("premiumMonthly")}</p>
@@ -458,7 +458,7 @@ function Plans() {
               was={on ? "$30" : undefined}
               per={on ? "first month" : "/month"}
               items={["Minimum 1 play a day, often more (bonus plays on big slates)", "A notification right to your phone + email", "The why behind every play", "Weekly free play included", "Cancel anytime"]}
-              cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">Start 3-day trial</a>}
+              cta={<a href={href("daily")} onClick={onCheckout("daily")} className="flex h-13 items-center justify-center rounded-full border border-white/15 py-3.5 font-bold hover:bg-white/5">{`${fmt(C.startFee || 0)} for 3 days`}</a>}
               today={todayLine("daily")}
               fine={on ? `3-day trial, then ${fmt(salePrice(30))} for your first month, then $30/month. Renews automatically until you cancel. Cancel anytime.` : "$30/month after your 3-day trial unless you cancel."}
             />
@@ -483,7 +483,7 @@ function Plans() {
               items={["Everything in Basic", "Minimum 2 plays per day", "Josh's notes: the leans I'm watching that didn't make the card", "Extra plays on NFL Sundays and fight nights, plus small fun longshots", "Direct line to Josh", "Save $250 a year with annual"]}
               cta={
                 <a href={href(annual ? "premiumAnnual" : "premiumMonthly")} onClick={onCheckout(annual ? "premiumAnnual" : "premiumMonthly")} className="flex items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember py-3.5 font-semibold text-black active:scale-[.98]">
-                  Start 3-day trial
+                  {`${fmtToday(startToday(annual ? "premiumAnnual" : "premiumMonthly"))} for 3 days`}
                 </a>
               }
               today={todayLine(annual ? "premiumAnnual" : "premiumMonthly")}
@@ -647,7 +647,7 @@ function FreePlay() {
               <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-5 text-left">
                 <p className="font-semibold">🔥 Get Josh's plays every day</p>
                 <p className="mt-1 text-sm text-white/70">Premium: minimum 2 plays a day, Josh's notes, and extra plays on NFL Sundays and fight nights. 3-day trial, {todayLine("premiumMonthly")}{saleOn() ? ` Half off your first month through Dec 31.` : ""}</p>
-                <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "premiumMonthly", from: "free-signup" })} data-cta="thanks_trial" className="mt-4 flex h-14 items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember font-bold text-black">Start your 3-day trial</a>
+                <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} onClick={() => track("InitiateCheckout", { content_name: "premiumMonthly", from: "free-signup" })} data-cta="thanks_trial" className="mt-4 flex h-14 items-center justify-center rounded-full bg-gradient-to-r from-gold to-ember font-bold text-black">{`${fmt(C.startFee || 0)} for 3 days`}</a>
                 <p className="mt-2 text-xs text-white/45">{saleOn() ? `Then ${fmt(salePrice(49.99))} for your first month, then $49.99/month.` : "Then $49.99/month."} Cancel anytime before it renews.</p>
               </div>
               <a href={FREE_JOIN} data-cta="free_join_app" className="mt-5 inline-flex h-12 w-full max-w-sm items-center justify-center rounded-full border border-white/25 font-bold text-white">Just the free play: join the free chat (no card)</a>
@@ -743,7 +743,7 @@ function StickyCta() {
         <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-ink/90 px-4 pt-3 backdrop-blur-xl md:hidden" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
           <div className="flex gap-2">
-            <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} data-cta="sticky_plans" onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "sticky" }) }} className="relative isolate flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 text-center font-semibold text-black"><TrialGlow />Start your 3-day trial</a>
+            <a href={withPromo(C.checkout?.premiumMonthly) || "#plans"} data-cta="sticky_plans" onClick={() => { if (C.checkout?.premiumMonthly) track("InitiateCheckout", { content_name: "premiumMonthly", from: "sticky" }) }} className="relative isolate flex-1 rounded-full bg-gradient-to-r from-gold to-ember py-3.5 text-center font-semibold text-black"><TrialGlow />{`${fmt(C.startFee || 0)} for 3 days`}</a>
           </div>
         </motion.div>
       )}
