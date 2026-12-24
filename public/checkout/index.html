@@ -62,7 +62,8 @@ var tabs=[["Premium",link("premium"),key==="premiumMonthly"],["Premium yearly",l
 $("tabs").innerHTML=tabs.map(function(t){return "<a href='"+t[1]+"'"+(t[2]?" class='on'":"")+">"+t[0]+"</a>"}).join("");
 document.title=($("name").textContent)+": start your 3-day trial | Tail Josh";
 // Fallback: Whop's own checkout page for the same plan (+ promo code), so the price matches.
-var fbUrl=planId?"https://whop.com/checkout/"+planId+"/"+(code?"?promoCode="+encodeURIComponent(code):""):((C.checkoutFallback||{})[key]||"");
+var chId=(C.checkoutConfigs||{})[planId]||"";
+var fbUrl=planId?"https://whop.com/checkout/"+(chId||planId)+"/"+(code?"?promoCode="+encodeURIComponent(code):""):((C.checkoutFallback||{})[key]||"");
 function fallback(){if(done||!fbUrl)return;done=true;$("co").innerHTML="<div class='load'>Opening secure checkout…<br><a class='fb' href='"+fbUrl+"'>Tap here if it doesn't open</a></div>";location.href=fbUrl;}
 var done=false,ready=false;
 // No plan ID configured: use Whop's own checkout page.
@@ -76,6 +77,7 @@ window.tjWhop.then(function(){try{
  var W=window.WhopElements({appearance:{theme:{appearance:"dark",accentColor:"amber",grayColor:"sand"}}});
  var opts={plan:planId,returnUrl:location.origin+location.pathname+location.search,attribution:att,metadata:{site_plan:key},
   onComplete:function(){done=true;try{localStorage.setItem("tj_paid_"+key,String(Date.now()))}catch(e){}goWelcome();}};
+ if(chId){delete opts.plan;opts.checkoutConfiguration=chId;}
  if(code)opts.promoCode=code;
  var co=W.checkout.create(opts);
  var el={onReady:function(){ready=true;clearTimeout(timer);var l=document.querySelector("#co .load");if(l)l.remove();},onError:function(){if(!ready)fallback();}};

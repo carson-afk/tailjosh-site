@@ -24,6 +24,15 @@ window.TJ_CONFIG = {
     premiumAnnual: "plan_sqTzUPAF6xLUh"
   },
   startFee: 1,
+  // Whop checkout configurations with trial_eligibility "always" (made by the worker's /checkout-config).
+  // Without these Whop gives each account one trial per plan, so a returning member would be charged the
+  // full price today instead of $1. Carson 12-18: no one-trial limit. Key = plan id.
+  checkoutConfigs: {
+    plan_pw10XIYRJj4VT: "ch_xyN5nm5Xnue0O8a",
+    plan_8LIB7s0WmR9y3: "ch_D7fA9NsF0ZGQ7qd",
+    plan_sqTzUPAF6xLUh: "ch_njhVrz53dc9S7cK",
+    plan_GnEXjBnAJVP1y: "ch_YV24QgQnXO2fZXj",
+  },
   oldPlanIds: { // $0 trials (until Dec 24, 2026)
     daily: "plan_esXilpmEjUCrO",
     premiumMonthly: "plan_TQDJUAlm8FrSz",
