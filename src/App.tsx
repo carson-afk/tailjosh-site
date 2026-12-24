@@ -676,7 +676,7 @@ const CONSENT =
 function Faq() {
   const qa = [
     ["What do I actually get?", "A notification right to your phone every day, plus an email with the play: the game, the bet, the line, and why I like it. Basic gets a minimum of 1 play a day, often more, with bonus plays on big slates. Premium gets everything in Basic plus a minimum of 2 plays a day, Josh's notes, extra plays on NFL Sundays and fight nights, and a direct line to me."],
-    ["How does the trial work?", `It costs ${fmt(C.startFee || 0)} to start${saleOn() ? " (50¢ on monthly plans during the Christmas sale)" : ""} and gives you full access for 3 days. The start fee isn't refunded. If you don't cancel before the 3 days end, your plan renews automatically at the price shown. Cancel anytime.`],
+    ["How does the trial work?", `It costs ${fmt(C.startFee || 0)} to start${saleOn() ? " (yearly is $0 to start during the Christmas sale)" : ""} and gives you full access for 3 days. The start fee isn't refunded. If you don't cancel before the 3 days end, your plan renews automatically at the price shown. Cancel anytime.`],
     ["Do you lose?", "Sometimes, like anyone who bets. What matters is being profitable over time, and my Global Top 0.1% rank on Polymarket shows I am. Every play is sized so one loss never hurts."],
     ["How do I cancel?", "Cancel billing in the Whop app or from the link in your receipt email, or just email support. No hoops."],
     ["Do you guarantee wins?", "No one honest can. You get the plays I'm betting myself, sized with discipline. Picks are my opinion, for entertainment and information. Only bet what you can afford to lose."],

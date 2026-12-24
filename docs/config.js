@@ -38,14 +38,15 @@ window.TJ_CONFIG = {
 
   // Sale. While now < ends, the site shows the sale banner, countdown and sale prices,
   // and checkout applies the promo code. After it ends, everything reverts on its own.
-  // XMASHALF = 50% off the first 2 payments on Whop: the start fee ($1 -> 50 cents) and the first month.
-  // Whop can't put that on a yearly plan, so yearly keeps the old $0-start plan + XMAS50 (first payment)
-  // until the sale ends ("override").
+  // Monthly plans: checkout charges a plain $1 (no code). Our worker lowers each sale signup's first month
+  // to half price right after they start (Whop codes can't skip the $1), then full price from month 2.
+  // Yearly can't do that, so it keeps the old $0-start plan + XMAS50 (first payment) until the sale ends ("override").
+  // code = promo code for plans without an override ("" = none).
   sale: {
     name: "Christmas Sale",
-    code: "XMASHALF",
+    code: "",
     percentOff: 50,
-    ends: "2026-12-31T23:59:00-08:00", // Dec 31, 11:59 PM Pacific
+    ends: "2026-12-31T23:59:00-05:00", // Dec 31, 11:59 PM Eastern (Carson 12-24)
     override: {
       premiumAnnual: { planId: "plan_GnEXjBnAJVP1y", code: "XMAS50", startFee: 0 }
     }
