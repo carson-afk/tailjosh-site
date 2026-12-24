@@ -374,13 +374,19 @@ async function whop(req, env, ctx) {
     })().catch((e) => console.error("alert", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(al); else await al;
   }
-  // Late joiner: new access on a day plays already went out -> email them today's plays.
+  // Late joiner catch-up + backup trial welcome. Each one waits ~6s for SendX to apply a tag, so together they
+  // pushed the webhook past Whop's timeout: Whop saw an error on the first try and retried (12-23). Run them in
+  // the background after we answer Whop. The retry can't double-send: the contact is already saved as changed.
   const PAID = ["trial", "active"];
-  if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
-    await catchUp(env, c).catch((e) => console.error("catchup", e));
-  // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
-  if (changed && c.status === "trial" && prev.status !== "trial")
-    await trialWelcome(env, c).catch((e) => console.error("trial welcome", e));
+  const bg = (async () => {
+    // Late joiner: new access on a day plays already went out -> email them today's plays.
+    if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
+      await catchUp(env, c).catch((e) => console.error("catchup", e));
+    // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
+    if (changed && c.status === "trial" && prev.status !== "trial")
+      await trialWelcome(env, c).catch((e) => console.error("trial welcome", e));
+  })();
+  if (ctx && ctx.waitUntil) ctx.waitUntil(bg); else await bg;
   return json({ ok: true, plan, status });
 }
 
