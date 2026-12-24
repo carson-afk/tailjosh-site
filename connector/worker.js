@@ -71,6 +71,13 @@ export default {
         if (b.membership && "schedule" in b) { const p = await whopMem(env, b.membership, "PATCH", { scheduled_variant_id: b.schedule }); const g = await whopMem(env, b.membership); return json({ patch: p.status, patch_body: p.ok ? "" : p.t, scheduled: g.j.scheduled_variant_id ?? g.j.scheduled_variant ?? null, variant: memPlan(g.j), renewal: g.j.renewal_price }); }
         if (b.membership) { const g = await whopMem(env, b.membership); if (!g.ok) return json({ error: `lookup ${g.status}`, t: g.t }); return json(await firstMonthDrop(env, g.j, b.email || "", true) || { skipped: true, plan: memPlan(g.j), promo: g.j.promo_code_id || (g.j.promo_code && g.j.promo_code.id) || null, status: g.j.status, renewal_price: g.j.renewal_price }); }
         return json(await firstMonthSweep(env, !b.run)); }
+      // Admin: read or update a Whop product's text fields only (never plans/prices, so the editor's trial trap can't happen).
+      if (url.pathname === "/product-text" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+        const ok = ["description", "headline", "title"]; const patch = Object.fromEntries(Object.entries(b.patch || {}).filter(([k]) => ok.includes(k)));
+        const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" }, u = `https://api.whop.com/api/v1/products/${b.id}`;
+        let p = null; if (Object.keys(patch).length) { const r = await fetch(u, { method: "PATCH", headers: H, body: JSON.stringify(patch) }); p = { status: r.status, body: r.ok ? "" : (await r.text()).slice(0, 400) }; }
+        const g = await fetch(u, { headers: H }); const j = await g.json().catch(() => ({}));
+        return json({ patch: p, title: j.title, headline: j.headline, description: j.description }); }
       if (url.pathname === "/health") return json({ ok: true });
       if (url.pathname === "/health-check" && req.method === "POST") return json(await healthCheck(env, ctx, "deploy"), 200, OPEN_CORS);
       return json({ error: "not found" }, 404);
