@@ -78,6 +78,26 @@ export default {
         let p = null; if (Object.keys(patch).length) { const r = await fetch(u, { method: "PATCH", headers: H, body: JSON.stringify(patch) }); p = { status: r.status, body: r.ok ? "" : (await r.text()).slice(0, 400) }; }
         const g = await fetch(u, { headers: H }); const j = await g.json().catch(() => ({}));
         return json({ patch: p, title: j.title, headline: j.headline, description: j.description }); }
+      // Admin: view or swap a Whop product's gallery images. {key,id[,replace:{<index>:"https://raw.githubusercontent.com/..."}]}
+      if (url.pathname === "/product-gallery" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+        const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" }, u = `https://api.whop.com/api/v1/products/${b.id}`;
+        const get = async () => (await (await fetch(u, { headers: H })).json().catch(() => ({}))).gallery_images || [];
+        let g = await get(); const log = [];
+        if (b.replace && Object.keys(b.replace).length) {
+          const ids = g.map((x) => x.id);
+          for (const [i, src] of Object.entries(b.replace)) {
+            if (!String(src).startsWith("https://raw.githubusercontent.com/carson-afk/tailjosh-site/")) return json({ error: "bad src" }, 400);
+            const bytes = await (await fetch(src)).arrayBuffer();
+            const fr = await fetch("https://api.whop.com/api/v1/files", { method: "POST", headers: H, body: JSON.stringify({ filename: src.split("/").pop(), visibility: "public" }) });
+            const f = await fr.json().catch(() => ({})); if (!fr.ok || !f.upload_url) return json({ error: "file create", status: fr.status, f }, 502);
+            const pu = await fetch(f.upload_url, { method: "PUT", headers: { "Content-Type": "image/png", ...(f.upload_headers || {}) }, body: bytes });
+            log.push({ i, file: f.id, put: pu.status, size: bytes.byteLength }); ids[Number(i)] = f.id;
+          }
+          await wait(3000);
+          const pr = await fetch(u, { method: "PATCH", headers: H, body: JSON.stringify({ gallery_images: ids.map((id) => ({ id })) }) });
+          log.push({ patch: pr.status, body: pr.ok ? "" : (await pr.text()).slice(0, 400) }); g = await get();
+        }
+        return json({ log, gallery: g.map((x) => ({ id: x.id, url: x.url })) }); }
       if (url.pathname === "/health") return json({ ok: true });
       if (url.pathname === "/health-check" && req.method === "POST") return json(await healthCheck(env, ctx, "deploy"), 200, OPEN_CORS);
       return json({ error: "not found" }, 404);
