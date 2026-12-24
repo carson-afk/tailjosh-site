@@ -775,7 +775,7 @@ async function whopDm(env, userId, content) {
 // variant), first_month_until = ISO end of sale signups. KV fmd:<membership id> = record. Off: first_month_prices=off.
 const FM_PRICES = "plan_8LIB7s0WmR9y3:24.99,plan_pw10XIYRJj4VT:15";
 const FM_FULL = "plan_8LIB7s0WmR9y3:plan_KRmkTy5C3ZEge,plan_pw10XIYRJj4VT:plan_jI8wMtNG6Lzrq";
-const FM_UNTIL = "2027-01-01T07:59:59Z"; // Dec 31, 11:59 PM PT
+const FM_UNTIL = "2027-01-01T04:59:59Z"; // Dec 31, 11:59 PM Eastern (Carson 12-24)
 const pairs = (s) => Object.fromEntries(String(s || "").split(/[\s,]+/).filter(Boolean).map((x) => x.split(":")));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function whopMem(env, id, method, body) {
