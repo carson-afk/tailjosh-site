@@ -360,7 +360,7 @@ async function whop(req, env, ctx) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(fx); else await fx;
   }
   // No "trial ends tomorrow" or pre-renewal reminders (Carson 12-14): trial_ending_soon enrolls nothing.
-  const enroll = /trial_ending_soon/.test(type) ? null : changed ? c.status : null;
+  let bgq = Promise.resolve(); const enroll = /trial_ending_soon/.test(type) ? null : changed ? c.status : null;
   await syncAll(env, c, enroll);
   if (changed) {
     // Trial / paid alerts name the ad that brought them. The ad is matched in whopFunnel (it waits for the
@@ -374,20 +374,14 @@ async function whop(req, env, ctx) {
     })().catch((e) => console.error("alert", e));
     if (ctx && ctx.waitUntil) ctx.waitUntil(al); else await al;
   }
-  // Late joiner catch-up + backup trial welcome. Each one waits ~6s for SendX to apply a tag, so together they
-  // pushed the webhook past Whop's timeout: Whop saw an error on the first try and retried (12-23). Run them in
-  // the background after we answer Whop. The retry can't double-send: the contact is already saved as changed.
+  // Late joiner: new access on a day plays already went out -> email them today's plays.
   const PAID = ["trial", "active"];
-  const bg = (async () => {
-    // Late joiner: new access on a day plays already went out -> email them today's plays.
-    if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
-      await catchUp(env, c).catch((e) => console.error("catchup", e));
-    // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
-    if (changed && c.status === "trial" && prev.status !== "trial")
-      await trialWelcome(env, c).catch((e) => console.error("trial welcome", e));
-  })();
-  if (ctx && ctx.waitUntil) ctx.waitUntil(bg); else await bg;
-  return json({ ok: true, plan, status });
+  if (changed && PAID.includes(c.status) && !(prev.plan === c.plan && PAID.includes(prev.status)))
+    bgq = bgq.then(() => catchUp(env, c)).catch((e) => console.error("catchup", e));
+  // Backup trial welcome while the SendX trial workflow is paused (cfg trial_welcome = "on").
+  if (changed && c.status === "trial" && prev.status !== "trial")
+    bgq = bgq.then(() => trialWelcome(env, c)).catch((e) => console.error("trial welcome", e));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(bgq); else await bgq; return json({ ok: true, plan, status });
 }
 
 function mapStatus(s) {
