@@ -26,7 +26,7 @@ h1{font-size:34px;line-height:1.1;margin:14px 0 6px;letter-spacing:-.02em}.sub{c
 var bell=function(c){return "Open Tail Josh, tap <b style='display:inline;color:#fff'>"+c+"</b>, tap the bell at the top and pick <b style='display:inline;color:#fff'>Everything</b>."};
 if(p==="premium"){$("badge").textContent="Premium";$("title").textContent="Welcome to Premium. 3 quick steps.";
 $("sub").textContent="Everything in Basic plus a minimum of 2 plays a day, Josh's notes and a direct line to me. Your 3-day trial starts now.";
-$("s3").innerHTML=bell("Basic plays")+" Then do the same for <b style='display:inline;color:#fff'>Premium plays</b> and <b style='display:inline;color:#fff'>Free play of the week</b>.";
+$("s3").innerHTML=bell("Premium plays")+" Every play is there, Basic plays included. Do the same for <b style='display:inline;color:#fff'>Free play of the week</b> to get that one too.";
 $("extra").innerHTML=(q.get("billing")==="annual")?"<div class='box'><b>You're on the yearly plan.</b> $349/yr, about $250 less than paying monthly. Nothing else to do.</div>":"<div class='box'><b>Tip:</b> on the yearly plan ($349/yr, about $29/month) you save about $250 versus paying monthly. Reply to any of my emails and I'll help you switch.</div>";}
 else if(p==="free"){$("badge").textContent="Free play";$("title").textContent="Your free play is on the way.";
 $("sub").textContent="One free play every week. It can come any day of the week (it depends on the slate) and always goes out before the game.";

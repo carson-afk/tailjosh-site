@@ -653,7 +653,7 @@ function alertContent(c, kind) {
   const who = c.first_name || c.email.split("@")[0];
   const fmt = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
   const day = (d) => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
-  const plays = c.plan === "premium" ? "Premium plays + Basic plays" : "Basic plays";
+  const plays = c.plan === "premium" ? "all plays (Premium + Basic) in the Premium plays chat" : "Basic plays";
   const map = {
     lead: { emoji: "🆕", subject: `New free signup: ${who} joined the Free play of the week`,
       head: `${who} signed up for the Free play of the week.`,
@@ -1119,7 +1119,9 @@ async function saveToday(env, tier, post) {
 // Falls back to the /post log (KV today:<tier>) when the chat can't be read.
 async function todaysPosts(env, plan) {
   const day = etDay();
-  const tiers = plan === "premium" ? ["daily", "premium"] : ["daily"];
+  // Each tier reads only its own chat (Carson 12-25): Premium members can't see "Basic plays", and every
+  // Basic play is also posted in "Premium plays", so reading both would list it twice.
+  const tiers = plan === "premium" ? ["premium"] : ["daily"];
   const chat = [];
   let chatOk = true;
   for (const t of tiers) {
