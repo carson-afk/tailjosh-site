@@ -379,10 +379,12 @@ async function whop(req, env, ctx) {
   // The old cancel_scheduled name never arrives, so before this the trial cut and cancel alert never ran.
   const cancelFlip = /cancel_at_period_end_changed/.test(type);
   if (/cancel_scheduled/.test(type) || (cancelFlip && m.cancel_at_period_end === true)) {
-    if (prev.cancel_scheduled_at) return json({ ok: true, already: "cancel_scheduled" });
+    // Already handled = the same membership. (Per email it skipped a 2nd membership: Louiiv 12-25 cancelled Basic
+    // then Premium 13s later and the Premium trial cut never ran; a returning member's new trial would be skipped too.)
+    if (prev.cancel_scheduled_at && prev.cancel_mem === m.id) return json({ ok: true, already: "cancel_scheduled" });
     const c = { ...prev, email, plan, first_name: prev.first_name || (name || "").split(" ")[0] || "",
       period_end: m.current_period_end || m.renewal_period_end || prev.period_end || "",
-      cancel_scheduled_at: new Date().toISOString(), updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() };
+      cancel_scheduled_at: new Date().toISOString(), cancel_mem: m.id || "", updated_at: new Date().toISOString(), created_at: prev.created_at || new Date().toISOString() };
     // Trial cancel rule (Carson 12-18): cancelling during the free trial ends access right away, not at trial end.
     // Paid members who cancel keep what they paid for. Turn off with cfg trial_cancel_cut = "off".
     const inTrial = !paidUpFront && (m.status === "trialing" || (!m.status && prev.status === "trial"));
