@@ -1145,7 +1145,13 @@ function etMidnightISO(d = new Date()) {
 async function whopChatToday(env, tier) {
   const keys = [(String(env.WHOP_APP_API_KEY || "").match(/apik_[A-Za-z0-9_-]+/) || [])[0], env.WHOP_API_KEY].filter(Boolean);
   if (!keys.length || !WHOP_CHAT[tier]) return null;
-  const q = new URLSearchParams({ channel_id: WHOP_CHAT[tier], created_after: etMidnightISO(), first: "50" });
+  // Look back to 4 PM ET the day before: plays for today are sometimes posted the night before
+  // (e.g. Christmas plays went out 11 PM ET Dec 24). Those early posts only count when they name
+  // today's date ("Dec 25"), so last night's recap or extra plays aren't resent.
+  const midnight = etMidnightISO();
+  const since = new Date(new Date(midnight).getTime() - 8 * 3600 * 1000).toISOString();
+  const todayLabel = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+  const q = new URLSearchParams({ channel_id: WHOP_CHAT[tier], created_after: since, first: "50" });
   let last = "";
   for (const k of keys) {
     const r = await fetch(`https://api.whop.com/api/v1/messages?${q}`, { headers: { Authorization: `Bearer ${k}`, "Api-Version-Date": "2026-11-20" } });
@@ -1155,7 +1161,8 @@ async function whopChatToday(env, tier) {
     return (j.data || [])
       .filter((m) => !m.deleted_at && m.message_type !== "system" && (m.author_is_team_member || m.custom_author || !m.author))
       .map((m) => ({ label, tier, at: m.created_at, chat: String(m.plain_content || m.content || "").replace(/\*\*|__/g, "").trim() }))
-      .filter((m) => m.chat);
+      .filter((m) => m.chat)
+      .filter((m) => new Date(m.at) >= new Date(midnight) || new RegExp(`\\b${todayLabel}\\b`).test(m.chat));
   }
   console.error("Whop chat read failed", tier, last);
   return null;
