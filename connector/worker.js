@@ -1147,7 +1147,13 @@ function etMidnightISO(d = new Date()) {
 async function whopChatToday(env, tier) {
   const keys = [(String(env.WHOP_APP_API_KEY || "").match(/apik_[A-Za-z0-9_-]+/) || [])[0], env.WHOP_API_KEY].filter(Boolean);
   if (!keys.length || !WHOP_CHAT[tier]) return null;
-  const q = new URLSearchParams({ channel_id: WHOP_CHAT[tier], created_after: etMidnightISO(), first: "50" });
+  // Look back to 4 PM ET the day before: plays for today are sometimes posted the night before
+  // (e.g. Christmas plays went out 11 PM ET Dec 24). Those early posts only count when they name
+  // today's date ("Dec 25"), so last night's recap or extra plays aren't resent.
+  const midnight = etMidnightISO();
+  const since = new Date(new Date(midnight).getTime() - 8 * 3600 * 1000).toISOString();
+  const todayLabel = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+  const q = new URLSearchParams({ channel_id: WHOP_CHAT[tier], created_after: since, first: "50" });
   let last = "";
   for (const k of keys) {
     const r = await fetch(`https://api.whop.com/api/v1/messages?${q}`, { headers: { Authorization: `Bearer ${k}`, "Api-Version-Date": "2026-11-20" } });
@@ -1157,7 +1163,8 @@ async function whopChatToday(env, tier) {
     return (j.data || [])
       .filter((m) => !m.deleted_at && m.message_type !== "system" && (m.author_is_team_member || m.custom_author || !m.author))
       .map((m) => ({ label, tier, at: m.created_at, chat: String(m.plain_content || m.content || "").replace(/\*\*|__/g, "").trim() }))
-      .filter((m) => m.chat);
+      .filter((m) => m.chat)
+      .filter((m) => new Date(m.at) >= new Date(midnight) || new RegExp(`\\b${todayLabel}\\b`).test(m.chat));
   }
   console.error("Whop chat read failed", tier, last);
   return null;
@@ -1190,6 +1197,7 @@ ${blocks}
 async function catchUp(env, c, force) {
   const posts = await todaysPosts(env, c.plan);
   if (!posts.length) return { catchup: "nothing posted today" };
+  if (!force && pastCutoff()) return { catchup: "after 7 PM PT cutoff" };
   const sentKey = `cu:${etDay()}:${c.email}:${c.plan}`;
   if (!force && (await env.CONTACTS.get(sentKey))) return { catchup: "already sent" };
   const msg = catchupEmail(c, posts);
@@ -1198,6 +1206,12 @@ async function catchUp(env, c, force) {
   if (res !== "sent") return { catchup: res };
   await env.CONTACTS.put(sentKey, "1", { expirationTtl: 2 * 86400 });
   return { catchup: "sent", posts: posts.length };
+}
+// Catch-up cutoff (Carson): the last games usually start around 7 PM PT, so nobody who joins
+// at or after 7 PM Pacific gets that day's catch-up email (paid or free).
+function pastCutoff() {
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  return h >= 19;
 }
 // Send one email to one person now. SendX REST can only send campaigns to lists/tags/segments,
 // so the person gets a one-time tag. (Single-recipient REST sends have not been held for review.)
@@ -1258,6 +1272,7 @@ async function freeCatchUp(env, c, force) {
   const cur = (await env.CONTACTS.get("today:freemail", "json")) || {};
   const emails = cur.day === etDay() ? cur.emails || [] : [];
   if (!emails.length) return { free_catchup: "nothing sent to the free list today" };
+  if (!force && pastCutoff()) return { free_catchup: "after 7 PM PT cutoff" };
   const out = [];
   for (let i = 0; i < emails.length; i++) {
     const k = `fc:${etDay()}:${c.email}:${i}`;
