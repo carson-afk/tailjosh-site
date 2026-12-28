@@ -106,6 +106,14 @@ export default {
         const r = await fetch("https://api.whop.com/api/v1/checkout_configurations", { method: "POST", headers: H,
           body: JSON.stringify({ variant_id: b.plan, trial_eligibility: b.trial_eligibility || "always", metadata: { made_by: "tailjosh-worker" } }) });
         return json({ status: r.status, body: (await r.text()).slice(0, 1500) }); }
+      // Admin: make a hidden plan or change a plan's visibility. {key, create:{...Whop plan fields}} | {key, plan, visibility}
+      if (url.pathname === "/plan-admin" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
+        const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" };
+        if (b.create) { const r = await fetch("https://api.whop.com/api/v1/plans", { method: "POST", headers: H, body: JSON.stringify({ company_id: WHOP_BIZ, visibility: "hidden", ...b.create }) });
+          return json({ status: r.status, body: (await r.text()).slice(0, 1500) }); }
+        if (!/^plan_\w+$/.test(b.plan || "") || !["hidden", "visible"].includes(b.visibility)) return json({ error: "plan + visibility needed" }, 400);
+        const r = await fetch(`https://api.whop.com/api/v1/plans/${b.plan}`, { method: "PATCH", headers: H, body: JSON.stringify({ visibility: b.visibility }) });
+        return json({ status: r.status, body: (await r.text()).slice(0, 600) }); }
       // Admin, read-only: GET a Whop API v1 list or object for audits. {key, path:"memberships?...|payments?...|members?..."}
       if (url.pathname === "/whop-read" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
         const path = String(b.path || ""); if (!/^(memberships|payments|members|plans|promo_codes)([/?].*)?$/.test(path)) return json({ error: "path not allowed" }, 400);
@@ -831,7 +839,8 @@ async function whopDm(env, userId, content) {
 //    set scheduled_variant_id = the full-price plan (same billing period, no fee, no trial) so month 2 is full price.
 // cfg first_month_prices "plan:price,..." (from-plan -> sale price), first_month_full "plan:plan,..." (from -> full-price
 // variant), first_month_until = ISO end of sale signups. KV fmd:<membership id> = record. Off: first_month_prices=off.
-const FM_PRICES = "plan_8LIB7s0WmR9y3:24.99,plan_pw10XIYRJj4VT:15";
+// Yearly (Carson 12-28): $1 start, first year $174.50, then $349.
+const FM_PRICES = "plan_8LIB7s0WmR9y3:24.99,plan_pw10XIYRJj4VT:15,plan_sqTzUPAF6xLUh:174.5";
 const FM_FULL = "plan_8LIB7s0WmR9y3:plan_KRmkTy5C3ZEge,plan_pw10XIYRJj4VT:plan_jI8wMtNG6Lzrq";
 const FM_UNTIL = "2027-01-01T04:59:59Z"; // Dec 31, 11:59 PM Eastern (Carson 12-24)
 const START_FEE_PLANS = "plan_8LIB7s0WmR9y3,plan_pw10XIYRJj4VT,plan_sqTzUPAF6xLUh";
