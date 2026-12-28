@@ -36,7 +36,7 @@ var plan=(q.get("plan")||"premium").toLowerCase();if(plan!=="daily"&&plan!=="bas
 var annual=plan==="premium"&&q.get("billing")==="annual";
 var key=plan==="daily"?"daily":annual?"premiumAnnual":"premiumMonthly";
 var s=C.sale,saleOn=!!(s&&Date.now()<Date.parse(s.ends));
-// During the sale a plan can use a different Whop plan/code/start fee (yearly keeps its $0 start + XMAS50).
+// During the sale a plan can use a different Whop plan/code/start fee (none since Dec 28).
 var ov=(saleOn&&s.override&&s.override[key])||{};
 var ids=C.planIds||{},planId=ov.planId||ids[key],code=saleOn?(ov.code||s.code):"";
 var fee=ov.startFee!=null?ov.startFee:(C.startFee||0);
@@ -46,8 +46,9 @@ var cut=function(n){return saleOn?Math.floor(n*(100-s.percentOff)+1e-6)/100:n};
 var first=cut(full),today=fee; // the $1 start is never on sale
 var todayTxt=today>0&&today<1?Math.round(today*100)+"¢":money(today);
 $("due").textContent=todayTxt+" due today";
-// Monthly sale: Whop's box shows the regular price; our worker lowers the first month right after signup.
-if(saleOn&&!annual&&today>0)$("note").innerHTML="<b>"+todayTxt+" today.</b> First month "+money(first)+" (half off), then "+money(full)+per+". Whop's box below shows the regular "+money(full)+per+"; your first month is lowered to "+money(first)+" right after you start.";else $("note").remove();
+// Sale: Whop's box shows the regular price; our worker lowers the first month (or year) right after signup.
+var unit=annual?"year":"month",Unit=annual?"First year ":"First month ";
+if(saleOn&&!code&&today>0)$("note").innerHTML="<b>"+todayTxt+" today.</b> "+Unit+money(first)+" (half off), then "+money(full)+per+". Whop's box below shows the regular "+money(full)+per+"; your first "+unit+" is lowered to "+money(first)+" right after you start.";else $("note").remove();
 $("start").innerHTML=today>0
  ?"<b>"+todayTxt+" today</b> starts your 3-day trial (non-refundable). Cancel before it ends and you won't be charged "+(saleOn?money(first)+" for your first "+(annual?"year":"month"):money(full)+per)+"."
  :"3 days free. Cancel before it ends and you pay nothing.";

@@ -49,16 +49,14 @@ window.TJ_CONFIG = {
   // and checkout applies the promo code. After it ends, everything reverts on its own.
   // Monthly plans: checkout charges a plain $1 (no code). Our worker lowers each sale signup's first month
   // to half price right after they start (Whop codes can't skip the $1), then full price from month 2.
-  // Yearly can't do that, so it keeps the old $0-start plan + XMAS50 (first payment) until the sale ends ("override").
+  // Yearly works the same way since Dec 28 (Carson): $1 today, first year lowered to $174.50, then $349/yr.
   // code = promo code for plans without an override ("" = none).
   sale: {
     name: "Christmas Sale",
     code: "",
     percentOff: 50,
     ends: "2026-12-31T23:59:00-05:00", // Dec 31, 11:59 PM Eastern (Carson 12-24)
-    override: {
-      premiumAnnual: { planId: "plan_GnEXjBnAJVP1y", code: "XMAS50", startFee: 0 }
-    }
+    override: {}
   },
 
   // Link to the public, timestamped record of every pick (wins and losses). Blank = hidden.
