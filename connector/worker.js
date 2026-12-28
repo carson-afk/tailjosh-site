@@ -111,8 +111,9 @@ export default {
         const H = { Authorization: `Bearer ${env.WHOP_API_KEY}`, "Content-Type": "application/json" };
         if (b.create) { const r = await fetch("https://api.whop.com/api/v1/plans", { method: "POST", headers: H, body: JSON.stringify({ company_id: WHOP_BIZ, visibility: "hidden", ...b.create }) });
           return json({ status: r.status, body: (await r.text()).slice(0, 1500) }); }
-        if (!/^plan_\w+$/.test(b.plan || "") || !["hidden", "visible"].includes(b.visibility)) return json({ error: "plan + visibility needed" }, 400);
-        const r = await fetch(`https://api.whop.com/api/v1/plans/${b.plan}`, { method: "PATCH", headers: H, body: JSON.stringify({ visibility: b.visibility }) });
+        // {key, plan, visibility} or {key, plan, close:true} (stock 0 = nobody can buy it, even by direct link; members keep it)
+        if (!/^plan_\w+$/.test(b.plan || "") || !(b.close || ["hidden", "visible"].includes(b.visibility))) return json({ error: "plan + visibility needed" }, 400);
+        const r = await fetch(`https://api.whop.com/api/v1/plans/${b.plan}`, { method: "PATCH", headers: H, body: JSON.stringify(b.close ? { stock: 0, unlimited_stock: false } : { visibility: b.visibility }) });
         return json({ status: r.status, body: (await r.text()).slice(0, 600) }); }
       // Admin, read-only: GET a Whop API v1 list or object for audits. {key, path:"memberships?...|payments?...|members?..."}
       if (url.pathname === "/whop-read" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) return json({ error: "forbidden" }, 403);
@@ -841,7 +842,7 @@ async function whopDm(env, userId, content) {
 // variant), first_month_until = ISO end of sale signups. KV fmd:<membership id> = record. Off: first_month_prices=off.
 // Yearly (Carson 12-28): $1 start, first year $174.50, then $349.
 const FM_PRICES = "plan_8LIB7s0WmR9y3:24.99,plan_pw10XIYRJj4VT:15,plan_sqTzUPAF6xLUh:174.5";
-const FM_FULL = "plan_8LIB7s0WmR9y3:plan_KRmkTy5C3ZEge,plan_pw10XIYRJj4VT:plan_jI8wMtNG6Lzrq";
+const FM_FULL = "plan_8LIB7s0WmR9y3:plan_KRmkTy5C3ZEge,plan_pw10XIYRJj4VT:plan_jI8wMtNG6Lzrq,plan_sqTzUPAF6xLUh:plan_aaJC32T5VYxbj";
 const FM_UNTIL = "2027-01-01T04:59:59Z"; // Dec 31, 11:59 PM Eastern (Carson 12-24)
 const START_FEE_PLANS = "plan_8LIB7s0WmR9y3,plan_pw10XIYRJj4VT,plan_sqTzUPAF6xLUh";
 // The membership's current period is the 3-day trial (not a paid month or year).
