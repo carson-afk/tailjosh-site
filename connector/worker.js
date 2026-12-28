@@ -867,7 +867,11 @@ async function firstMonthDrop(env, m, email, force) {
   if (conf === "off" || !env.WHOP_API_KEY) return null;
   const planId = memPlan(m), price = Number(pairs(conf)[planId]);
   if (!price) return null;
-  if (m.promo_code_id || (m.promo_code && m.promo_code.id)) return null; // a code (e.g. XMASHALF) already discounts it
+  // A code (XMAS50/XMASHALF) only discounts the first payment (the $1 start), not the renewal, so still lower the
+  // renewal unless it's already at or below the sale price (Whop can only lower it anyway). Before 12-28 any code
+  // skipped the drop, so a yearly buyer who typed XMAS50 would have been charged $349, not $174.50.
+  const cur = money(m.renewal_price);
+  if (!isNaN(cur) && cur > 0 && cur <= price + 0.005) return null;
   const until = Date.parse((await cfg(env, "first_month_until")) || FM_UNTIL);
   const started = Date.parse(m.created_at || "") || Date.now();
   if (started > until) return null;
